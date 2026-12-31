@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tubeglow</title>
+<meta name="claude:search" content="Tubeglow in the browser, with about 150 visuals: a full-screen music visualiser that looks like an old curved television, with glow, scanlines and round shapes. Play the built-in tune or your own music files and flip through MilkDrop visuals. Also known as a Winamp or projectM style visualizer.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--night:#0a0816;--panel:#141126f2;--line:#3a3458;--ink:#f3f0ff;--dim:#b5aed0;--rose:#ff5278;--sky:#6fd0ff}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#000;color:var(--ink);font:500 16px/1.45 "Chakra Petch",system-ui,sans-serif;overflow:hidden}
+button,select,label.file{font:inherit;color:inherit;background:#241f3d;border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+button:hover,label.file:hover{background:#322b55}
+:focus-visible,label.file:focus-within{outline:3px solid var(--sky);outline-offset:2px}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#screen{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#start{position:fixed;inset:0;display:grid;place-items:center;padding:16px;overflow:auto}
+#start>div{width:min(460px,100%);background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:26px}
+h1{font-size:clamp(34px,7vw,48px);line-height:1.05;margin:0 0 8px;font-weight:700}
+#start p{margin:0 0 18px;color:var(--dim)}
+#sources{display:grid;gap:10px}
+#sources button,#sources label{min-height:52px;font-size:17px;width:100%}
+#sources .main{background:var(--rose);border-color:var(--rose);color:#22040d;font-weight:700}
+#sources .main:hover{background:#ff7391}
+#start .small{font-size:14px;margin:16px 0 0}
+</style>
+<canvas id="screen" aria-label="Music visuals"></canvas>
+<div id="start"><div>
+  <h1>Tubeglow</h1>
+  <p id="intro">Music visuals on an old television. Pick something to listen to.</p>
+  <div id="sources">
+    <button class="main" id="play-tune">Play the demo tune</button>
+    <label class="file">Play my own music<input type="file" id="files" accept="audio/*,video/*" multiple></label>
+    <button id="use-tab" hidden>Use the sound of another tab</button>
+    <button id="use-mic" hidden>Listen with the microphone</button>
+    <button id="no-sound">Just watch</button>
+    <button id="keep" hidden>Keep what's playing</button>
+  </div>
+  <p class="small">Some visuals flash. Don't use this if flashing lights can affect you. Music files stay on your device.</p>
+</div></div>
+
+<style>
+#bar{position:fixed;left:0;right:0;bottom:0;padding:44px 16px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:linear-gradient(#0000,#000c);transition:opacity .35s}
+#bar.away,#panel.away{opacity:0;pointer-events:none}
+#name{flex:1 1 220px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-shadow:0 1px 4px #000}
+#name small{display:block;color:var(--dim);font-size:14px;overflow:hidden;text-overflow:ellipsis}
+#bar button{padding:0 14px}
+#panel{position:fixed;right:16px;bottom:86px;width:min(340px,calc(100% - 32px));max-height:calc(100% - 110px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;transition:opacity .35s}
+#panel h2{font-size:18px;margin:0 0 8px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 150px;align-items:center;gap:10px;padding:4px 0}
+.row select{width:100%}
+#panel p{font-size:14px;color:var(--dim);margin:12px 0 0}
+a{color:var(--sky)}
+@media(max-width:560px){#name{flex-basis:100%}#bar button{flex:1 1 auto;padding:0 8px;font-size:15px;white-space:nowrap}#panel{bottom:150px;max-height:calc(100% - 170px)}}
+</style>
+<div id="bar" hidden>
+  <div id="name"><span id="title"></span><small id="playing"></small></div>
+  <button id="prev">Back</button>
+  <button id="next">Next</button>
+  <button id="pause" hidden>Pause</button>
+  <button id="settings" aria-expanded="false" aria-controls="panel">Settings</button>
+  <button id="full">Full screen</button>
+</div>
+<section id="panel" hidden aria-label="Settings">
+  <h2>Settings</h2>
+  <div id="rows"></div>
+  <div class="row"><span>Speed</span><span id="fps">–</span></div>
+  <div class="row"><span>Music</span><button id="music">Change</button></div>
+  <p>Keys: left and right change the visual, S opens settings, F is full screen.</p>
+  <p>Built on <a href="https://github.com/projectM-visualizer/projectm">projectM</a> and <a href="https://github.com/johnneerdael/projectm-tv">ProjectM TV</a> (LGPL 2.1). The visuals are by the MilkDrop community, chosen from the Cream of the Crop collection. Not made or supported by those projects.</p>
+</section>
+<script src="engine.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const OPTIONS = [
+  { id: 'glow', name: 'Glow', values: [0, 1, 2, 3], labels: ['Off', 'Low', 'Medium', 'High'], value: 2 },
+  { id: 'scan', name: 'Scanlines', values: [0, 1, 2, 3], labels: ['Off', 'Low', 'Medium', 'High'], value: 2 },
+  { id: 'tube', name: 'Curved tube', values: [0, 1, 2, 3], labels: ['Off', 'Low', 'Medium', 'High'], value: 2 },
+  { id: 'noise', name: 'Noise', values: [0, 1, 2, 3], labels: ['Off', 'Low', 'Medium', 'High'], value: 0 },
+  { id: 'size', name: 'Drawn at', values: [240, 360, 480, 540, 720], labels: ['240p', '360p', '480p', '540p', '720p'], value: 360 },
+  { id: 'every', name: 'New visual', values: [15, 30, 60, 120, 0], labels: ['Every 15 s', 'Every 30 s', 'Every minute', 'Every 2 min', 'Only by hand'], value: 30 },
+];
+const set = Object.fromEntries(OPTIONS.map(o => [o.id, o.value]));
+try {
+  const saved = JSON.parse(localStorage.getItem('tubeglow') || '{}');
+  for (const o of OPTIONS) if (o.values.includes(saved[o.id])) set[o.id] = saved[o.id];
+} catch (e) {}
+
+let tg = null, visuals = [], order = [], at = -1, changedAt = 0, started = false;
+
+// ---- Sound: whatever plays is read as two channels of samples for the engine -------------------
+let ctx = null, taps = null, node = null, media = null, playlist = [], track = 0, buffer = 0;
+const left = new Float32Array(2048), right = new Float32Array(2048), stereo = new Float32Array(4096);
+
+function audio() {
+  if (!ctx) {
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const split = ctx.createChannelSplitter(2), input = ctx.createGain();
+    input.channelCount = 2; input.channelCountMode = 'explicit';
+    input.connect(split);
+    taps = { input, l: ctx.createAnalyser(), r: ctx.createAnalyser() };
+    taps.l.fftSize = taps.r.fftSize = 2048;
+    split.connect(taps.l, 0); split.connect(taps.r, 1);
+  }
+  ctx.resume();
+  return ctx;
+}
+function silence() {
+  if (node) { try { node.stop?.(); } catch (e) {} node.disconnect(); node = null; }
+  if (media) { media.pause?.(); if (media.src) URL.revokeObjectURL(media.src); media.getTracks?.().forEach(t => t.stop()); media = null; }
+}
+// The demo tune, made here: 8 bars at 112 beats a minute.
+function tune() {
+  const rate = ctx.sampleRate, beat = 60 / 112, bars = 8, length = Math.round(rate * beat * 4 * bars);
+  const out = ctx.createBuffer(2, length, rate), L = out.getChannelData(0), R = out.getChannelData(1);
+  const hz = n => 440 * 2 ** ((n - 69) / 12);
+  const add = (time, seconds, pan, wave) => {
+    const from = Math.round(time * rate), count = Math.round(seconds * rate);
+    for (let i = 0; i < count; i++) {
+      const v = wave(i / rate), k = (from + i) % length;  // tails run on into the loop's start
+      L[k] += v * (1 - pan); R[k] += v * pan;
+    }
+  };
+  let seed = 7; const rand = () => (seed = (seed * 16807) % 2147483647) / 1073741824 - 1;
+  const chords = [[45, 60, 64, 67, 71], [41, 57, 60, 64, 67], [48, 60, 64, 67, 74], [43, 59, 62, 67, 69]];
+  for (let bar = 0; bar < bars; bar++) {
+    const [bass, ...notes] = chords[bar % 4], t0 = bar * 4 * beat;
+    notes.forEach((n, i) => add(t0, beat * 5, .25 + i * .17, t => {
+      const e = Math.min(1, t * 2) * Math.max(0, 1 - t / (beat * 5)), f = hz(n);
+      return .045 * e * (Math.sin(6.2832 * f * t) + .5 * Math.sin(6.2832 * f * 1.004 * t) + .25 * Math.sin(6.2832 * f * 2 * t));
+    }));
+    for (let b = 0; b < 4; b++) {
+      add(t0 + b * beat, .32, .5, t => 1.1 * Math.exp(-t * 11) * Math.sin(6.2832 * (46 * t + 9 * (1 - Math.exp(-t * 28)))));
+      if (b % 2) add(t0 + b * beat, .2, .5, t => .3 * Math.exp(-t * 20) * rand());
+      for (let h = 0; h < 2; h++) add(t0 + (b + h / 2) * beat, .06, .62, t => .11 * Math.exp(-t * 70) * rand());
+    }
+    for (let e = 0; e < 8; e++) if (![1, 4].includes(e)) add(t0 + e * beat / 2, beat * .45, .5, t => {
+      const f = hz(bass - 12 + (e === 7 ? 12 : 0)), p = (f * t) % 1;
+      return .34 * Math.exp(-t * 5) * (Math.sin(6.2832 * f * t) + .4 * (2 * p - 1));
+    });
+    for (let s = 0; s < 16; s++) if (bar > 1 || s % 4 === 0) add(t0 + s * beat / 4, beat * .8, s % 2 ? .8 : .2, t => {
+      const f = hz(notes[(s * 3 + bar) % 4] + 12);
+      return .10 * Math.exp(-t * 7) * (Math.sin(6.2832 * f * t) + .3 * Math.sin(6.2832 * f * 3 * t));
+    });
+  }
+  let peak = 0; for (let i = 0; i < length; i++) peak = Math.max(peak, Math.abs(L[i]), Math.abs(R[i]));
+  for (let i = 0; i < length; i++) { L[i] *= .8 / peak; R[i] *= .8 / peak; }
+  return out;
+}
+function playTune() {
+  audio(); silence();
+  node = ctx.createBufferSource(); node.buffer = tune(); node.loop = true;
+  node.connect(taps.input); node.connect(ctx.destination); node.start();
+  begin('Demo tune', true);
+}
+function playFile(i) {
+  audio(); silence();
+  track = (i + playlist.length) % playlist.length;
+  media = new Audio(URL.createObjectURL(playlist[track]));
+  node = ctx.createMediaElementSource(media);
+  node.connect(taps.input); node.connect(ctx.destination);
+  let failed = false;
+  const fail = () => {
+    if (failed) return; failed = true;
+    playlist.splice(track, 1);
+    if (playlist.length) playFile(track); else { silence(); home("Your browser can't play that file. Try an MP3 or WAV."); }
+  };
+  media.onerror = fail; media.onended = () => playFile(track + 1);
+  media.play().catch(e => { if (e.name === 'NotSupportedError') fail(); });
+  begin(playlist[track].name, true);
+}
+async function listen(kind) {
+  try {
+    const stream = kind === 'mic'
+      ? await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } })
+      : await navigator.mediaDevices.getDisplayMedia({ video: true, audio: { suppressLocalAudioPlayback: false } });
+    if (!stream.getAudioTracks().length) { stream.getTracks().forEach(t => t.stop()); return home('That tab was shared without its sound. Tick the box for tab audio.'); }
+    audio(); silence();
+    media = stream; node = ctx.createMediaStreamSource(stream); node.connect(taps.input);
+    stream.getAudioTracks()[0].onended = () => home('The sound stopped.');
+    begin(kind === 'mic' ? 'Microphone' : 'Sound of another tab', false);
+  } catch (e) { home(kind === 'mic' ? "The microphone isn't available here." : 'No tab was shared.'); }
+}
+function feed(now, dt) {
+  const n = Math.min(1024, Math.max(64, Math.round((ctx ? ctx.sampleRate : 44100) * dt)));
+  if (node && ctx.state === 'running') {
+    taps.l.getFloatTimeDomainData(left); taps.r.getFloatTimeDomainData(right);
+    for (let i = 0; i < n; i++) { stereo[2 * i] = left[2048 - n + i]; stereo[2 * i + 1] = right[2048 - n + i]; }
+  } else if (!node) {  // nothing plays: a quiet made-up beat keeps the picture moving
+    for (let i = 0; i < n; i++) {
+      const t = now + i / 44100, k = Math.exp(-((t * 1.8) % 1) * 6);
+      stereo[2 * i] = .4 * k * Math.sin(t * 380) + .10 * Math.sin(t * 2765) + .05 * Math.sin(t * 15000 + 3 * Math.sin(t));
+      stereo[2 * i + 1] = .4 * k * Math.sin(t * 380 + .6) + .10 * Math.cos(t * 2210) + .05 * Math.cos(t * 13000);
+    }
+  } else stereo.fill(0);
+  tg.HEAPF32.set(stereo.subarray(0, 2 * n), buffer >> 2);
+  tg._tg_audio(buffer, n);
+}
+
+// ---- Picture ------------------------------------------------------------------------------------
+const canvas = $('screen');
+function resize() {
+  if (!tg) return;
+  const ratio = Math.min(window.devicePixelRatio || 1, 2), w = innerWidth || 1, h = innerHeight || 1;
+  const scale = Math.min(ratio, 1920 / Math.max(w, h));
+  let sw = Math.max(2, Math.round(w * scale)), sh = Math.max(2, Math.round(h * scale));
+  const effects = set.glow || set.scan || set.tube || set.noise, small = Math.min(1, set.size / Math.min(sw, sh));
+  const pw = Math.max(2, Math.round(sw * small)), ph = Math.max(2, Math.round(sh * small));
+  if (!effects) { sw = pw; sh = ph; }  // the browser stretches the picture itself
+  if (canvas.width !== sw || canvas.height !== sh) { canvas.width = sw; canvas.height = sh; }
+  tg._tg_effects(set.glow, set.scan, set.tube, set.noise);
+  tg._tg_size(pw, ph, sw, sh);
+}
+function show(step) {
+  if (!tg || !visuals.length) return;
+  for (let tries = 0; tries < 5; tries++) {
+    at += step;
+    if (at < 0) at = order.length - 1;
+    if (at >= order.length) { shuffle(); at = 0; }
+    const v = visuals[order[at]];
+    if (tg.ccall('tg_load', 'number', ['string', 'number'], [v.p, started && !document.hidden ? 1.5 : 0])) {
+      $('title').textContent = v.n; break;
+    }
+  }
+  changedAt = performance.now();
+}
+function shuffle() {
+  order = visuals.map((_, i) => i);
+  for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+}
+let last = 0, frames = 0, since = 0;
+function draw(ms) {
+  requestAnimationFrame(draw);
+  const dt = Math.min(.05, (ms - last) / 1000 || .016); last = ms;
+  feed(ms / 1000, dt);
+  tg._tg_draw(ms / 1000);
+  frames++;
+  if (ms - since > 1000) { $('fps').textContent = Math.round(frames * 1000 / (ms - since)) + ' fps'; frames = 0; since = ms; }
+  if (set.every && ms - changedAt > set.every * 1000) show(1);
+}
+
+// ---- Page ---------------------------------------------------------------------------------------
+function begin(what, canPause) {
+  started = true;
+  $('start').hidden = true; $('bar').hidden = false;
+  $('playing').textContent = what;
+  $('pause').hidden = !canPause; $('pause').textContent = 'Pause';
+  wake();
+}
+function home(message) {
+  $('start').hidden = false; $('panel').hidden = true; $('keep').hidden = !node; $('no-sound').hidden = !!node; $('settings').setAttribute('aria-expanded', false);
+  if (message) $('intro').textContent = message;
+}
+let sleep = 0;
+function wake() {
+  $('bar').classList.remove('away'); document.body.style.cursor = '';
+  clearTimeout(sleep);
+  sleep = setTimeout(() => {
+    if ($('start').hidden && $('panel').hidden) {
+      if ($('bar').contains(document.activeElement)) document.activeElement.blur();
+      $('bar').classList.add('away'); document.body.style.cursor = 'none';
+    }
+  }, 4000);
+}
+function settings() { const p = $('panel'); p.hidden = !p.hidden; $('settings').setAttribute('aria-expanded', !p.hidden); wake(); }
+function full() {
+  if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {});
+}
+$('rows').innerHTML = OPTIONS.map(o => `<label class="row"><span>${o.name}</span><select id="set-${o.id}">${o.values.map((v, i) => `<option value="${v}"${v === set[o.id] ? ' selected' : ''}>${o.labels[i]}</option>`).join('')}</select></label>`).join('');
+for (const o of OPTIONS) $('set-' + o.id).onchange = e => {
+  set[o.id] = +e.target.value; changedAt = performance.now(); resize();
+  try { localStorage.setItem('tubeglow', JSON.stringify(set)); } catch (e) {}
+};
+const allowed = what => { try { const p = document.permissionsPolicy || document.featurePolicy; return p ? p.allowsFeature(what) : window === top; } catch (e) { return false; } };
+$('use-mic').hidden = !(navigator.mediaDevices?.getUserMedia && allowed('microphone'));
+$('use-tab').hidden = !(navigator.mediaDevices?.getDisplayMedia && allowed('display-capture') && !/Mobi|Android/.test(navigator.userAgent));
+$('play-tune').onclick = playTune;
+$('files').onchange = e => { playlist = [...e.target.files]; if (playlist.length) playFile(0); e.target.value = ''; };
+$('use-tab').onclick = () => listen('tab');
+$('use-mic').onclick = () => listen('mic');
+$('no-sound').onclick = () => { silence(); begin('No sound', false); };
+$('keep').onclick = () => { $('start').hidden = true; wake(); };
+$('prev').onclick = () => { show(-1); wake(); };
+$('next').onclick = () => { show(1); wake(); };
+$('pause').onclick = () => {
+  const stopped = ctx.state === 'running';
+  if (stopped) { media?.pause?.(); ctx.suspend(); } else { ctx.resume(); media?.play?.(); }
+  $('pause').textContent = stopped ? 'Play' : 'Pause';
+};
+$('settings').onclick = settings; $('full').onclick = full; $('music').onclick = () => home();
+$('full').hidden = !document.documentElement.requestFullscreen;
+addEventListener('resize', resize);
+addEventListener('pointermove', wake);
+addEventListener('keydown', e => {
+  if (!$('start').hidden || e.target.tagName === 'SELECT' || e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k === 'arrowright') show(1); else if (k === 'arrowleft') show(-1); else if (k === 's') settings(); else if (k === 'f') full(); else if (k === 'escape' && !$('panel').hidden) settings();
+  wake();
+});
+let downX = null;
+canvas.addEventListener('pointerdown', e => { downX = e.clientX; if (!$('panel').hidden) settings(); wake(); });
+canvas.addEventListener('pointerup', e => { if (downX !== null && Math.abs(e.clientX - downX) > 60 && $('start').hidden) show(e.clientX < downX ? 1 : -1); downX = null; });
+
+(async () => {
+  try {
+    const [engine, list] = await Promise.all([
+      TubeglowEngine({ canvas, print: () => {}, printErr: t => console.warn(t) }),
+      fetch('visuals.json').then(r => { if (!r.ok) throw new Error('visuals ' + r.status); return r.json(); }),
+    ]);
+    const problem = engine._tg_start();
+    if (problem) throw new Error('graphics ' + problem);
+    tg = engine; visuals = list; buffer = tg._malloc(stereo.length * 4);
+    window.tubeglow = { tg, set, show, visuals, get at() { return order[at]; } };
+    shuffle(); resize(); show(1);
+    since = performance.now(); requestAnimationFrame(draw);
+  } catch (e) {
+    console.error(e);
+    $('intro').textContent = 'The visuals could not start. This page needs a browser with WebGL 2 and graphics acceleration switched on.';
+  }
+})();
+}
+</script>
+</body>
+</html>

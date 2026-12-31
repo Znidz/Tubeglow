@@ -28,3 +28,7 @@ GitHub builds every push to `main` (`.github/workflows/build.yml`) and tries the
 ## Licence
 
 LGPL 2.1, like ProjectM TV and projectM: see [LICENSE](LICENSE). The visuals and textures are described in [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md).
+
+## In a browser
+
+`web/` is the same engine as a web page, with about 150 of the visuals: `index.html`, `engine.js` and `visuals.json`. `web/build.sh` builds the engine. The page plays music files, a demo tune, the microphone or the sound of another tab.
