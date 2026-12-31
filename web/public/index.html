@@ -5,6 +5,12 @@
 <title>Tubeglow</title>
 <meta name="claude:search" content="Tubeglow in the browser, with about 150 visuals: a full-screen music visualiser that looks like an old curved television, with glow, scanlines and round shapes. Play the built-in tune or your own music files and flip through MilkDrop visuals. Also known as a Winamp or projectM style visualizer.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Music visuals on an old television, in your browser. Play a demo tune or your own music.">
+<meta property="og:title" content="Tubeglow">
+<meta property="og:description" content="Music visuals on an old television, in your browser.">
+<meta property="og:image" content="https://tubeglow.stdenys.workers.dev/share.jpg">
+<meta name="theme-color" content="#0a0816">
+<link rel="icon" href="icon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&display=swap">
 <style>
 :root{color-scheme:dark;--night:#0a0816;--panel:#141126f2;--line:#3a3458;--ink:#f3f0ff;--dim:#b5aed0;--rose:#ff5278;--sky:#6fd0ff}
@@ -75,7 +81,7 @@ a{color:var(--sky)}
   <div class="row"><span>Speed</span><span id="fps">–</span></div>
   <div class="row"><span>Music</span><button id="music">Change</button></div>
   <p>Keys: left and right change the visual, S opens settings, F is full screen.</p>
-  <p>Built on <a href="https://github.com/projectM-visualizer/projectm">projectM</a> and <a href="https://github.com/johnneerdael/projectm-tv">ProjectM TV</a> (LGPL 2.1). The visuals are by the MilkDrop community, chosen from the Cream of the Crop collection. Not made or supported by those projects.</p>
+  <p>Built on <a href="https://github.com/projectM-visualizer/projectm">projectM</a> and <a href="https://github.com/johnneerdael/projectm-tv">ProjectM TV</a> (LGPL 2.1). The visuals are by the MilkDrop community, chosen from the Cream of the Crop collection. Not made or supported by those projects.<span id="source" hidden> <a href="tubeglow-source.tar.gz">Download this site's source code</a> (changed December 2026).</span></p>
 </section>
 <script src="engine.js"></script>
 <script>
@@ -297,6 +303,7 @@ $('pause').onclick = () => {
   $('pause').textContent = stopped ? 'Play' : 'Pause';
 };
 $('settings').onclick = settings; $('full').onclick = full; $('music').onclick = () => home();
+$('source').hidden = window !== top;
 $('full').hidden = !document.documentElement.requestFullscreen;
 addEventListener('resize', resize);
 addEventListener('pointermove', wake);

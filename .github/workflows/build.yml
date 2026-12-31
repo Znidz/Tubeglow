@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [ main, 'claude/**' ]
-    paths-ignore: [ '**.md' ]
+    paths-ignore: [ '**.md', 'web/**' ]
 permissions:
   contents: read
 concurrency:

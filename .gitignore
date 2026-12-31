@@ -74,3 +74,4 @@ diagnostics/**/*.hprof
 diagnostics/**/*.apk
 diagnostics/**/build.log
 __pycache__/
+web/build/
