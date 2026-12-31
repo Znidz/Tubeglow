@@ -325,6 +325,11 @@ canvas.addEventListener('pointerup', e => { if (downX !== null && Math.abs(e.cli
     ]);
     const problem = engine._tg_start();
     if (problem) throw new Error('graphics ' + problem);
+    // Asking for the colour mask makes the browser wait for the graphics chip, every frame. So the answer is kept here.
+    const gl = canvas.getContext('webgl2'), ask = gl.getParameter, setMask = gl.colorMask;
+    let mask = ask.call(gl, gl.COLOR_WRITEMASK);
+    gl.colorMask = (...m) => { mask = m.map(Boolean); setMask.apply(gl, m); };
+    gl.getParameter = what => what === gl.COLOR_WRITEMASK ? mask.slice() : ask.call(gl, what);
     tg = engine; visuals = list; buffer = tg._malloc(stereo.length * 4);
     window.tubeglow = { tg, set, show, visuals, get at() { return order[at]; } };
     shuffle(); resize(); show(1);

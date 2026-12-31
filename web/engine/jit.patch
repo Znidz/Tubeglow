@@ -1,0 +1,67 @@
+diff --git a/vendor/projectm-eval/projectm-eval/CompileContext.c b/vendor/projectm-eval/projectm-eval/CompileContext.c
+index 57fa423..4fe5d60 100644
+--- a/vendor/projectm-eval/projectm-eval/CompileContext.c
++++ b/vendor/projectm-eval/projectm-eval/CompileContext.c
+@@ -109,6 +109,8 @@ prjm_eval_program_t* prjm_eval_compile_code(prjm_eval_compiler_context_t* cctx,
+ 
+     prjm_eval_program_t* program = malloc(sizeof(prjm_eval_program_t));
+     program->cctx = cctx;
++    program->runs = 0;
++    program->jit = 0;
+     program->program = cctx->compile_result;
+     cctx->compile_result = NULL;
+ 
+@@ -122,6 +124,12 @@ void prjm_eval_destroy_code(prjm_eval_program_t* program)
+         return;
+     }
+ 
++#ifdef __EMSCRIPTEN__
++    if (program->jit)
++    {
++        prjm_jit_free(program->jit);
++    }
++#endif
+     prjm_eval_destroy_exptreenode(program->program);
+     free(program);
+ }
+diff --git a/vendor/projectm-eval/projectm-eval/CompilerTypes.h b/vendor/projectm-eval/projectm-eval/CompilerTypes.h
+index 93e5fdf..9ea584c 100644
+--- a/vendor/projectm-eval/projectm-eval/CompilerTypes.h
++++ b/vendor/projectm-eval/projectm-eval/CompilerTypes.h
+@@ -136,4 +136,13 @@ typedef struct
+ {
+     prjm_eval_exptreenode_t* program;
+     prjm_eval_compiler_context_t* cctx;
++    int runs; /*!< Tubeglow, browsers only: number of executions so far. */
++    int jit; /*!< Tubeglow, browsers only: the code's JavaScript version (see web/engine/jit.c), or 0. */
+ } prjm_eval_program_t;
++
++#ifdef __EMSCRIPTEN__
++/* Tubeglow: runs often used code as JavaScript in browsers. */
++int prjm_jit_make(prjm_eval_exptreenode_t* root);
++void prjm_jit_run(int index);
++void prjm_jit_free(int index);
++#endif
+diff --git a/vendor/projectm-eval/projectm-eval/api/projectm-eval.c b/vendor/projectm-eval/projectm-eval/api/projectm-eval.c
+index ee6abab..b4ef0b0 100644
+--- a/vendor/projectm-eval/projectm-eval/api/projectm-eval.c
++++ b/vendor/projectm-eval/projectm-eval/api/projectm-eval.c
+@@ -73,6 +73,18 @@ PRJM_EVAL_F projectm_eval_code_execute(struct projectm_eval_code* code_handle)
+         return 0.0;
+     }
+ 
++#ifdef __EMSCRIPTEN__
++    if (eval_program->jit)
++    {
++        prjm_jit_run(eval_program->jit);
++        return 0.0; /* projectM doesn't use the result. */
++    }
++    if (++eval_program->runs == 1000) /* Code that runs once a frame gets here late, if ever. */
++    {
++        eval_program->jit = prjm_jit_make(eval_program->program);
++    }
++#endif
++
+     eval_program->program->func(eval_program->program, &result_ptr);
+ 
+     return *result_ptr;
