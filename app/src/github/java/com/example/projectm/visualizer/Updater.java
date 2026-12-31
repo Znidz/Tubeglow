@@ -108,7 +108,8 @@ final class Updater {
 
     boolean isViaFDroid() { return viaFDroid; }
 
-    boolean isEnabled() { return !viaFDroid && enabledPreference(prefs); }
+    /** Always off in Tubeglow: these releases are the original app's. */
+    boolean isEnabled() { return false; }
     static boolean enabledPreference(SharedPreferences prefs) { return prefs.getBoolean(PREF_ENABLED, true); }
 
     /** The version downloaded and ready to install, or null. */

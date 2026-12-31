@@ -1,12 +1,12 @@
 // Floors for this release line. CI derives each patch/code from first-parent main history.
 // Reset all three only for a planned new release line; routine PRs need no version bump.
-def baseVersionName = "2.3.0"
-def baseVersionCode = 49
+def baseVersionName = "0.1.0"
+def baseVersionCode = 1
 def baseVersionCommit = "8b70620339018cfaf5ac05acdb4ea8104dc2eb59"
 
 // Keep the default TV tasks and artifact paths stable for F-Droid and device tooling.
 def touchscreen = providers.gradleProperty("androidTouchscreen").map { it.toBoolean() }.getOrElse(false)
-def appLabel = touchscreen ? "ProjectM Android" : "ProjectM TV"
+def appLabel = touchscreen ? "Tubeglow Phone" : "Tubeglow"
 def distribution = providers.gradleProperty('projectmDistribution').getOrElse('github')
 if (!(distribution in ['github', 'fdroid'])) {
     throw new GradleException('projectmDistribution must be github or fdroid')
@@ -42,10 +42,10 @@ android {
     // the app strips the engine's native library with it.
     ndkVersion "27.3.13750724"
     defaultConfig {
-        applicationId touchscreen ? "nl.neerdael.projectm" : "nl.neerdael.projectmtv"
+        applicationId touchscreen ? "com.znidz.tubeglow.phone" : "com.znidz.tubeglow"
         buildConfigField "boolean", "TOUCHSCREEN", touchscreen.toString()
         buildConfigField "boolean", "FDROID", fdroid.toString()
-        buildConfigField "String", "APK_PREFIX", touchscreen ? '"projectM-Android-"' : '"projectM-TV-"'
+        buildConfigField "String", "APK_PREFIX", touchscreen ? '"Tubeglow-Phone-"' : '"Tubeglow-"'
         manifestPlaceholders = [leanbackRequired: !touchscreen, touchscreenRequired: touchscreen,
                                 appTheme: touchscreen ? "@style/Theme.Touchscreen" : "@style/Theme.Leanback"]
         resValue "string", "app_name", appLabel

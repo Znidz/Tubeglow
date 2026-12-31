@@ -38,9 +38,9 @@ public final class QualityController {
     public static final int NATIVE_HEIGHT = -1;
 
     /** Auto ladder, filtered to the panel resolution. */
-    private static final int[] AUTO_LADDER = {360, 432, 540, 720, 900, 1080, 1260, 1440, 1800, 2160};
+    private static final int[] AUTO_LADDER = {360, 480, 540, 720, 900, 1080, 1260, 1440, 1800, 2160};
 
-    private static final float DOWN_THRESHOLD = 0.85f;     // of target fps
+    private static final float DOWN_THRESHOLD = 0.95f;     // of target fps
     private static final float SEVERE_THRESHOLD = 0.55f;
     private static final float UP_THRESHOLD = 0.97f;
     private static final int DOWN_SAMPLES = 3;              // consecutive 1 s samples
@@ -129,7 +129,7 @@ public final class QualityController {
     public static int[] resolutionModes(DisplayInfo display) {
         List<Integer> modes = new ArrayList<>();
         modes.add(0);
-        for (int height : new int[]{720, 1080, 1440, 2160}) {
+        for (int height : new int[]{360, 480, 540, 720, 1080, 1440, 2160}) {
             if (height <= display.physicalHeight) modes.add(height);
         }
         modes.add(NATIVE_HEIGHT);
@@ -172,7 +172,7 @@ public final class QualityController {
             rememberedAutoIndex = Math.max(minIndex,
                     lastAutoHeight > 0 ? indexAtMost(lastAutoHeight) : initialIndex);
         }
-        int requested = Math.max(minIndex, isAuto() ? rememberedAutoIndex : selectedIndex());
+        int requested = isAuto() ? Math.max(minIndex, rememberedAutoIndex) : selectedIndex();
         int wanted = Math.min(ceiling, requested);
         current = wanted;
         if (confirmed && estimate(current) <= residentBytes) {
@@ -299,6 +299,9 @@ public final class QualityController {
     /** Whether the explicit Native selection follows the physical panel. */
     public boolean isNative() { return resolutionMode == NATIVE_HEIGHT; }
 
+    /** Presets are only skipped below 15 fps: aiming for 60 instead of 30 must not remove more of them. */
+    private float skipBelowFps() { return Math.min(targetFps, 30f) * SKIP_THRESHOLD; }
+
     private int selectedIndex() {
         return isNative() ? levels.length - 1 : indexAtMost(resolutionMode);
     }
@@ -421,7 +424,7 @@ public final class QualityController {
         // resolution did not help (CPU-bound), are too heavy for this device: optionally skip them
         // for good.
         boolean atFloor = current == minIndex || cpuBoundPreset == presetCount;
-        if (skipSlowPresets && atFloor && fps < targetFps * SKIP_THRESHOLD) {
+        if (skipSlowPresets && atFloor && fps < skipBelowFps()) {
             if (++tooSlowSamples >= SKIP_SAMPLES && !switchRequested) {
                 tooSlowSamples = 0;
                 switchRequested = true;
@@ -442,7 +445,7 @@ public final class QualityController {
                 blockedUntilPreset[loweredFrom] = 0;
                 cpuBoundPreset = presetCount;
                 apply(loweredFrom, "lower resolution did not help (" + before + " -> " + fps + " fps): CPU-bound");
-                if (skipSlowPresets && fps < targetFps * SKIP_THRESHOLD && !switchRequested) {
+                if (skipSlowPresets && fps < skipBelowFps() && !switchRequested) {
                     // Far too slow, and the resolution is not the cause: no need to watch it longer.
                     switchRequested = true;
                     Log.w(TAG, "Preset too slow (" + fps + " fps), and a lower resolution does not help");

@@ -16,7 +16,10 @@ public final class RenderMemoryBudget {
      */
     public static long estimatedBytes(int width, int height, int trailsLevel, boolean blending) {
         long bytesPerPixel = trailsLevel > 0 && height > QualityController.RENDER_HEIGHT_CAP ? 40 : 32;
-        return Math.max(0L, width) * Math.max(0L, height) * bytesPerPixel * (blending ? 2 : 1);
+        if (width <= 0 || height <= 0) return 0;
+        // Presets render on a square canvas (projectM patch 0039), cropped to the surface.
+        long canvasSide = Math.max(width, height);
+        return canvasSide * canvasSide * bytesPerPixel * (blending ? 2 : 1);
     }
 
     public static long reserveBytes(MemorySnapshot sample) {

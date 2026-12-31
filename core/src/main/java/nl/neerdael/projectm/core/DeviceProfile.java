@@ -48,10 +48,11 @@ public final class DeviceProfile {
     /** Starting point for automatic resolution; it adapts from there and is remembered. */
     public int initialAutoHeight() {
         switch (tier) {
+            // The square canvas renders 1.78 times the pixels of these heights at 16:9.
             case HIGH: return 1440;
-            case STANDARD: return 1080;
+            case STANDARD: return 720;
             case LOW:
-            default: return 720;
+            default: return 540;
         }
     }
 
@@ -59,7 +60,7 @@ public final class DeviceProfile {
     public int minAutoHeight() {
         switch (tier) {
             case HIGH: return 720;
-            case STANDARD: return 540;
+            case STANDARD: return 360;
             case LOW:
             default: return 360;
         }
@@ -91,11 +92,11 @@ public final class DeviceProfile {
     }
 
     /**
-     * Default frame-rate cap: 30 (half the refresh rate) on every tier. An even 30 fps looks smooth
-     * for these visuals, and twice the time per frame lets Auto pick a much higher resolution.
+     * Default frame-rate cap: 60 on every tier (the refresh rate on a 50 or 60 Hz panel). Auto
+     * resolution lowers the render height until a preset gets there.
      */
     public int defaultFrameRateCap() {
-        return 30;
+        return 60;
     }
 
     /** Default index into {@link #MESH_SIZES}. */

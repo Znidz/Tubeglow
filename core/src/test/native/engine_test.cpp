@@ -96,6 +96,16 @@ void SnapshotFade::Draw(double now) { if (!active_) return; ++g_fadeDraws; if (n
 void SnapshotFade::Stop() { active_ = false; texture_ = 0; }
 void SnapshotFade::Forget() { Stop(); }
 void SnapshotFade::Release() { Stop(); }
+
+#include "screen_effects.h"
+static int g_presented = 0, g_presentW = 0, g_presentH = 0, g_pictureW = 0, g_pictureH = 0;
+namespace projectmtv {
+void ScreenEffects::Set(int glow, int scanlines, int tube, int noise) { settings_ = glow | scanlines | tube | noise; }
+GLuint ScreenEffects::Begin(int w, int h) { g_pictureW = w; g_pictureH = h; return target_ = Enabled() ? 77 : 0; }
+void ScreenEffects::Present(int w, int h, double) { if (!target_) return; ++g_presented; g_presentW = w; g_presentH = h; }
+void ScreenEffects::Release() { Forget(); }
+void ScreenEffects::Forget() { target_ = 0; }
+}  // namespace projectmtv
 // ---- fake shader prewarmer (the real one needs EGL) ----
 #include "preset_prewarm.h"
 #include "diagnostics_trail.h"
@@ -382,10 +392,39 @@ static void checkManagedToLegacyRendererHandoff() {
   }
 }
 
+// With screen effects the surface keeps the effects' size; the picture follows the render budget.
+static void checkScreenEffectsPictureSize() {
+#define FN(name) Java_nl_neerdael_projectm_core_ProjectMJNI_##name
+  printf("screen effects: picture size apart from surface size\n");
+  FN(onSurfaceCreated)(nullptr, nullptr);
+  FN(setScreenEffects)(nullptr, nullptr, 2, 2, 2, 0);
+  jlong generation = FN(requireRenderBudget)(nullptr, nullptr);
+  FN(configureRenderBudget)(nullptr, nullptr, 640, 360, 0, 0, generation);
+  FN(onSurfaceChanged)(nullptr, nullptr, 1920, 1080);
+  int before = g_presented;
+  FN(onDrawFrame)(nullptr, nullptr);
+  CHECK(g_presented == before + 1 && g_presentW == 1920 && g_presentH == 1080);
+  CHECK(g_pictureW == 640 && g_pictureH == 360 && g_windowW == 640 && g_windowH == 360);
+  CHECK(FN(getPictureSize)(nullptr, nullptr) == (jlong{640} << 32 | 360));
+  FN(configureRenderBudget)(nullptr, nullptr, 854, 480, 0, 0, generation);  // no surface change follows
+  FN(onDrawFrame)(nullptr, nullptr);
+  CHECK(g_pictureW == 854 && g_presentH == 1080);
+  FN(setScreenEffects)(nullptr, nullptr, 0, 0, 0, 0);
+  before = g_presented;
+  FN(onDrawFrame)(nullptr, nullptr);  // waits for the surface to get the picture's size
+  CHECK(g_presented == before);
+  FN(onSurfaceChanged)(nullptr, nullptr, 854, 480);
+  FN(onDrawFrame)(nullptr, nullptr);
+  CHECK(g_presented == before && g_windowW == 854 && FN(getPictureSize)(nullptr, nullptr) == (jlong{854} << 32 | 480));
+  FN(release)(nullptr, nullptr);
+#undef FN
+}
+
 int main(int argc, char** argv) {
   setvbuf(stdout, nullptr, _IONBF, 0);
   if (argc == 2 && std::string(argv[1]) == "--budget-handoff") {
     checkManagedToLegacyRendererHandoff();
+    checkScreenEffectsPictureSize();
     printf("MANAGED/LEGACY HANDOFF TESTS PASSED\n");
     return 0;
   }

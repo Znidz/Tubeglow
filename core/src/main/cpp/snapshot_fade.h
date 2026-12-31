@@ -9,7 +9,10 @@
 
 class SnapshotFade {
 public:
-    // Copies the frame that was just rendered to the window (default framebuffer) into a
+    // Framebuffer the picture is drawn to: the window (0), or the screen effects' input.
+    void SetOutput(GLuint framebuffer) { output_ = framebuffer; }
+
+    // Copies the frame that was just rendered to the output framebuffer into a
     // texture. Returns false if the copy or the shader is unavailable.
     bool Capture(int width, int height);
 
@@ -34,6 +37,7 @@ public:
 private:
     bool EnsureProgram();
 
+    GLuint output_ = 0;
     GLuint texture_ = 0;
     GLuint program_ = 0;
     GLuint vao_ = 0;

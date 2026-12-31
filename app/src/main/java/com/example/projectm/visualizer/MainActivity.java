@@ -100,7 +100,14 @@ public class MainActivity extends Activity {
     private static final int[] TRACK_SECONDS = {10, 20, 30, 60, 0};  // 0 = always
     private static final int MAX_TRANSITION = 10;
 
-    private enum Menu { NONE, MAIN, ADVANCED, TRACK, MOOD }
+    // Tubeglow: the old-TV picture. Strengths 0 to 3.
+    private static final String[] EFFECT_PREFS = {"effect_glow", "effect_scanlines", "effect_tube", "effect_noise"};
+    private static final int[] EFFECT_DEFAULTS = {2, 2, 2, 0};
+    private static final String[] EFFECT_LABELS = {"Off", "Low", "Medium", "High"};
+    private static final int DEFAULT_RESOLUTION = 360;  // small, and stretched by the effects
+    private static final int EFFECTS_HEIGHT = 1080;     // the largest size the effects are drawn at
+
+    private enum Menu { NONE, MAIN, ADVANCED, TRACK, MOOD, EFFECTS }
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final NumberFormat numberFormat = NumberFormat.getIntegerInstance(Locale.getDefault());
@@ -140,6 +147,7 @@ public class MainActivity extends Activity {
     private View mainMenu;
     private View advancedMenu;
     private View trackMenu;
+    private View effectsMenu;
     private View moodMenu;
     private TextView moodHeader;
     private OptionRow moodCollectionRow;
@@ -278,6 +286,7 @@ public class MainActivity extends Activity {
                 handler.post(() -> quality.onPresetChanged());
             }
         });
+        applyScreenEffects();
         createQualityController();
         visualizerView.start(renderer);
         applyFrameRateCap(prefs.getInt(PREF_FRAME_RATE_CAP, profile.defaultFrameRateCap()));
@@ -309,7 +318,7 @@ public class MainActivity extends Activity {
         quality.setSkipSlowPresets(prefs.getBoolean(PREF_SKIP_SLOW, profile.defaultSkipSlowPresets()));
         quality.setTargetFps(targetFps);
         quality.setResolutionMode(QualityController.validResolutionMode(display,
-                prefs.getInt(PREF_RESOLUTION_MODE, 0)), prefs.getInt(PREF_AUTO_HEIGHT, 0));
+                prefs.getInt(PREF_RESOLUTION_MODE, DEFAULT_RESOLUTION)), prefs.getInt(PREF_AUTO_HEIGHT, 0));
     }
 
     @Override
@@ -405,6 +414,23 @@ public class MainActivity extends Activity {
                 nativeTrailsLevel(), transitionSeconds(), renderBudgetGeneration);
     }
 
+    private int effectLevel(int effect) {
+        return Math.max(0, Math.min(EFFECT_LABELS.length - 1, prefs.getInt(EFFECT_PREFS[effect], EFFECT_DEFAULTS[effect])));
+    }
+
+    private boolean effectsOn() {
+        for (int i = 0; i < EFFECT_PREFS.length; i++) if (effectLevel(i) > 0) return true;
+        return false;
+    }
+
+    /** The surface size follows with the next render configuration. */
+    private void applyScreenEffects() {
+        ProjectMJNI.setScreenEffects(effectLevel(0), effectLevel(1), effectLevel(2), effectLevel(3));
+        int height = Math.min(EFFECTS_HEIGHT, display.physicalHeight);
+        if (effectsOn()) visualizerView.setOutputSize(display.widthForHeight(height), height);
+        else visualizerView.setOutputSize(0, 0);
+    }
+
     private int transitionSeconds() {
         return Math.min(MAX_TRANSITION, prefs.getInt(PREF_TRANSITION_DURATION, profile.defaultTransitionSeconds()));
     }
@@ -423,6 +449,7 @@ public class MainActivity extends Activity {
     private void initMenus() {
         mainMenu = findViewById(R.id.overlay_menu);
         advancedMenu = findViewById(R.id.advanced_menu);
+        effectsMenu = findViewById(R.id.effects_menu);
         trackMenu = findViewById(R.id.track_menu);
         moodMenu = findViewById(R.id.mood_menu);
         moodHeader = findViewById(R.id.mood_header);
@@ -512,6 +539,21 @@ public class MainActivity extends Activity {
         OptionRow trackDisplay = findViewById(R.id.row_track_display);
         trackDisplay.setupAction("Track display", "›", () -> showMenu(Menu.TRACK));
 
+        OptionRow effects = findViewById(R.id.row_effects);
+        effects.setupAction("Screen effects", "›", () -> showMenu(Menu.EFFECTS));
+        int[] effectRows = {R.id.row_effect_glow, R.id.row_effect_scanlines, R.id.row_effect_tube, R.id.row_effect_noise};
+        String[] effectNames = {"Glow", "Scanlines", "Curved tube", "Noise"};
+        for (int i = 0; i < effectRows.length; i++) {
+            String key = EFFECT_PREFS[i];
+            OptionRow row = findViewById(effectRows[i]);
+            row.setup(effectNames[i], EFFECT_LABELS, effectLevel(i), true, index -> {
+                boolean before = effectsOn();
+                prefs.edit().putInt(key, index).apply();
+                applyScreenEffects();
+                if (before != effectsOn()) publishRenderConfiguration(quality.currentHeight());
+            });
+        }
+
         OptionRow advanced = findViewById(R.id.row_advanced);
         advanced.setupAction("Advanced", "›", () -> showMenu(Menu.ADVANCED));
 
@@ -542,7 +584,7 @@ public class MainActivity extends Activity {
         String[] resolutionLabels = new String[resolutions.length];
         int selectedResolution = 0;
         int savedResolution = QualityController.validResolutionMode(display,
-                prefs.getInt(PREF_RESOLUTION_MODE, 0));
+                prefs.getInt(PREF_RESOLUTION_MODE, DEFAULT_RESOLUTION));
         for (int i = 0; i < resolutions.length; i++) {
             int height = resolutions[i];
             resolutionLabels[i] = height == 0 ? getString(R.string.resolution_auto)
@@ -625,16 +667,8 @@ public class MainActivity extends Activity {
                     prefs.edit().putBoolean(PREF_BLANK_DETECTION, index == 1).apply();
                 });
 
-        OptionRow autoUpdate = findViewById(R.id.row_auto_update);
-        if (updater.isViaFDroid()) {
-            autoUpdate.setupAction("Auto-update", "Via F-Droid", () -> Toast.makeText(this,
-                    "Installed from F-Droid, which keeps the app up to date", Toast.LENGTH_LONG).show());
-        } else {
-            autoUpdate.setup("Auto-update", new String[]{"Off", "On"}, updater.isEnabled() ? 1 : 0, true, index -> {
-                updater.setEnabled(index == 1);
-                if (index == 0) installRow.setVisibility(View.GONE);
-            });
-        }
+        // Tubeglow is installed by hand; the original's updater would fetch the original app.
+        findViewById(R.id.row_auto_update).setVisibility(View.GONE);
 
         skippedRow = findViewById(R.id.row_skipped);
         skippedRow.setupAction("Skipped presets", "None", () -> {
@@ -655,6 +689,7 @@ public class MainActivity extends Activity {
         mainMenu.setVisibility(View.GONE);
         advancedMenu.setVisibility(View.GONE);
         trackMenu.setVisibility(View.GONE);
+        effectsMenu.setVisibility(View.GONE);
         moodMenu.setVisibility(View.GONE);
         diagnosticsPanel.setVisibility(View.GONE);
     }
@@ -666,7 +701,7 @@ public class MainActivity extends Activity {
             // The visualizer can fill the window; menus stay clear of transient phone system bars.
             int end = view.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL
                     ? insets.getStableInsetLeft() : insets.getStableInsetRight();
-            for (View panel : new View[]{mainMenu, advancedMenu, trackMenu, moodMenu}) {
+            for (View panel : new View[]{mainMenu, advancedMenu, trackMenu, moodMenu, effectsMenu}) {
                 android.view.ViewGroup.MarginLayoutParams params =
                         (android.view.ViewGroup.MarginLayoutParams) panel.getLayoutParams();
                 int top = dp(12) + insets.getStableInsetTop();
@@ -731,6 +766,7 @@ public class MainActivity extends Activity {
         touchNavigation(R.id.menu_close, "Close menu", Menu.NONE);
         touchNavigation(R.id.advanced_back, "Back to menu", Menu.MAIN);
         touchNavigation(R.id.track_back, "Back to menu", Menu.MAIN);
+        touchNavigation(R.id.effects_back, "Back to menu", Menu.MAIN);
         touchNavigation(R.id.mood_back, "Back to menu", Menu.MAIN);
     }
 
@@ -770,6 +806,7 @@ public class MainActivity extends Activity {
             case ADVANCED: return advancedMenu;
             case TRACK: return trackMenu;
             case MOOD: return moodMenu;
+            case EFFECTS: return effectsMenu;
             default: return null;
         }
     }
@@ -799,7 +836,8 @@ public class MainActivity extends Activity {
                 if (previous == Menu.ADVANCED) fade(diagnosticsPanel, false);
                 fade(mainMenu, true);
                 findViewById(previous == Menu.ADVANCED ? R.id.row_advanced
-                        : previous == Menu.MOOD ? R.id.row_music_category : R.id.row_track_display).requestFocus();
+                        : previous == Menu.MOOD ? R.id.row_music_category
+                        : previous == Menu.EFFECTS ? R.id.row_effects : R.id.row_track_display).requestFocus();
             } else {
                 slide(mainMenu, true);
                 (installRow.getVisibility() == View.VISIBLE ? installRow
@@ -820,6 +858,8 @@ public class MainActivity extends Activity {
             } else if (target == Menu.MOOD) {
                 (moodCollectionRow.getVisibility() == View.VISIBLE ? moodCollectionRow
                         : !facetRows.isEmpty() ? facetRows.get(0) : findViewById(R.id.row_mood_clear)).requestFocus();
+            } else if (target == Menu.EFFECTS) {
+                findViewById(R.id.row_effect_glow).requestFocus();
             } else {
                 trackInfoRow.requestFocus();
             }

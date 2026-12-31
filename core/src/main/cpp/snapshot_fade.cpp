@@ -106,7 +106,7 @@ bool SnapshotFade::Capture(int width, int height) {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     // Unsized RGB is copyable from any window format (RGBA8888, RGBX8888 or RGB565).
-    glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, output_);
     while (glGetError() != GL_NO_ERROR) {}
     glCopyTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, 0, 0, width, height, 0);
     bool ok = glGetError() == GL_NO_ERROR;
@@ -167,7 +167,7 @@ void SnapshotFade::Draw(double now) {
     glGetIntegerv(GL_TEXTURE_BINDING_2D, &texture);
     glGetIntegerv(GL_SAMPLER_BINDING, &sampler);
 
-    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, output_);
     glViewport(0, 0, width_, height_);
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_SCISSOR_TEST);

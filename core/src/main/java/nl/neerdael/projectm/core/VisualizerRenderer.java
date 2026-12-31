@@ -78,6 +78,11 @@ public class VisualizerRenderer implements GLSurfaceView.Renderer {
     @Override
     public void onDrawFrame(GL10 gl) {
         ProjectMJNI.onDrawFrame();
+        long picture = ProjectMJNI.getPictureSize();
+        if (picture > 0) {
+            surfaceWidth = (int) (picture >> 32);
+            surfaceHeight = (int) picture;
+        }
 
         int change = ProjectMJNI.getPresetChangeCounter();
         if (change != lastPresetChange) {
@@ -142,6 +147,7 @@ public class VisualizerRenderer implements GLSurfaceView.Renderer {
         return currentFps;
     }
 
+    /** Width the visuals are drawn at; with screen effects the surface itself is larger. */
     public int getSurfaceWidth() {
         return surfaceWidth;
     }

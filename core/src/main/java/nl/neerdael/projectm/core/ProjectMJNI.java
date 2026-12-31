@@ -139,6 +139,10 @@ public final class ProjectMJNI {
      */
     public static native void setDiagnosticsFile(String path, String session);
     public static native void setMeshSize(int width, int height);
+    /** Tubeglow's old-TV picture: strengths 0 (off) to 3. All 0 draws straight to the surface. */
+    public static native void setScreenEffects(int glow, int scanlines, int tube, int noise);
+    /** Size of the picture, {@code width << 32 | height}: smaller than the surface with screen effects. */
+    public static native long getPictureSize();
     /** Adds the current preset to the skip list and moves on (hard cut). */
     public static native void skipCurrentPreset();
     /**

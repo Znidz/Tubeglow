@@ -58,12 +58,15 @@
 #include "projectM-4/projectM.h"
 #include "diagnostics_trail.h"
 #include "preset_prewarm.h"
+#include "screen_effects.h"
 #include "snapshot_fade.h"
 
 #define LOG_TAG "projectM-Native"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
 #define LOGW(...) __android_log_print(ANDROID_LOG_WARN, LOG_TAG, __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
+
+namespace { projectmtv::ScreenEffects g_screenEffects; }  // Tubeglow: the old-TV picture
 
 namespace {
 
@@ -1203,7 +1206,7 @@ private:
             glBufferData(GL_PIXEL_PACK_BUFFER, static_cast<GLsizeiptr>(bytes), nullptr, GL_STREAM_READ);
             pboBytes_ = bytes;
         }
-        glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, g_screenEffects.Target());
         glPixelStorei(GL_PACK_ALIGNMENT, 4);
         size_t offset = 0;
         for (int i = 1; i <= kLines; ++i) {
@@ -1573,6 +1576,7 @@ struct Engine {
 
     // projectM's window size; below the surface size it renders into scaledFbo, which is then
     // stretched onto the surface.
+    int surfaceWidth = 0, surfaceHeight = 0;  // the surface; width/height is the picture, smaller with screen effects
     int renderWidth = 0;
     int renderHeight = 0;
     GLuint scaledFbo = 0;
@@ -1869,13 +1873,15 @@ void RenderPresetFrame() {
         }
         scaled = false;
     }
+    const GLuint output = g_screenEffects.Target();
     if (!scaled) {
-        projectm_opengl_render_frame(g_engine.pm);
+        if (output) projectm_opengl_render_frame_fbo(g_engine.pm, output);
+        else projectm_opengl_render_frame(g_engine.pm);
         return;
     }
     projectm_opengl_render_frame_fbo(g_engine.pm, g_engine.scaledFbo);
     glBindFramebuffer(GL_READ_FRAMEBUFFER, g_engine.scaledFbo);
-    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, output);
     if (projectm_opengl_needs_framebuffer_copy_workaround()) {
         projectm_opengl_copy_texture_to_framebuffer(g_engine.pm, g_engine.scaledTexture,
                                                    g_engine.width, g_engine.height);
@@ -2304,9 +2310,11 @@ void DestroyEngineLocked(bool contextAlive) {
     } poolRelease{contextAlive};
     if (contextAlive) {
         g_engine.fade.Release();
+        g_screenEffects.Release();
         g_engine.detector.Release();
     } else {
         g_engine.fade.Forget();
+        g_screenEffects.Forget();
         g_engine.detector.Forget();
     }
     g_engine.snapshotReady = false;
@@ -2321,6 +2329,7 @@ void DestroyEngineLocked(bool contextAlive) {
         g_published.loadingPreset.clear();
     }
     g_engine.width = g_engine.height = 0;
+    g_engine.surfaceWidth = g_engine.surfaceHeight = 0;
     g_engine.renderWidth = g_engine.renderHeight = 0;
     g_engine.scaledUntil = 0;
     g_engine.transitionScaled = false;
@@ -2344,6 +2353,25 @@ void DestroyEngineLocked(bool contextAlive) {
         g_published.nativeTrailsScale = -1;
         g_published.renderBudgetCompletedGeneration = -1;
     }
+}
+
+// The picture normally has the surface's size. With screen effects the surface keeps the size they are
+// drawn at, and the picture gets the size that was asked for, without a surface change.
+void UpdatePictureSize() {
+    int width = g_engine.surfaceWidth, height = g_engine.surfaceHeight;
+    const auto budget = RenderBudgetSnapshot();
+    if (g_screenEffects.Enabled() && budget.managed && budget.width > 0 && budget.height > 0) {
+        width = budget.width;
+        height = budget.height;
+    }
+    if (width <= 0 || height <= 0 || (width == g_engine.width && height == g_engine.height)) return;
+    // The presets' frames are scaled to the new size (projectM patch 0003): no restart.
+    g_engine.width = width;
+    g_engine.height = height;
+    g_inputs.settingsDirty = true;
+    ApplyRenderScale(g_engine.transitionScale < 1.f && NowSeconds() < g_engine.scaledUntil
+                         ? g_engine.transitionScale : 1.f);
+    LOGI("Render size %dx%d on a %dx%d surface", width, height, g_engine.surfaceWidth, g_engine.surfaceHeight);
 }
 
 }  // namespace
@@ -2407,16 +2435,10 @@ JNIEXPORT void JNICALL JNI_FN(onSurfaceCreated)(JNIEnv*, jclass) {
 JNIEXPORT void JNICALL JNI_FN(onSurfaceChanged)(JNIEnv*, jclass, jint width, jint height) {
     std::lock_guard<std::mutex> lock(g_engineMutex);
     if (!g_engine.pm) return;
-    if (width != g_engine.width || height != g_engine.height) {
-        // The presets' frames are scaled to the new size (projectM patch 0003): no restart.
-        g_engine.width = width;
-        g_engine.height = height;
-        g_inputs.settingsDirty = true;
-        ApplyRenderScale(g_engine.transitionScale < 1.f && NowSeconds() < g_engine.scaledUntil
-                             ? g_engine.transitionScale : 1.f);
-        LOGI("Render size %dx%d", width, height);
-    }
-    glViewport(0, 0, width, height);
+    g_engine.surfaceWidth = width;
+    g_engine.surfaceHeight = height;
+    UpdatePictureSize();
+    glViewport(0, 0, g_engine.width, g_engine.height);
 }
 
 JNIEXPORT void JNICALL JNI_FN(onDrawFrame)(JNIEnv*, jclass) {
@@ -2425,8 +2447,10 @@ JNIEXPORT void JNICALL JNI_FN(onDrawFrame)(JNIEnv*, jclass) {
     double now = NowSeconds();
     double cpuStart = ThreadCpuSeconds();
 
+    UpdatePictureSize();
     const auto frameBudget = RenderBudgetSnapshot();
     if (!RenderBudgetReady(frameBudget)) return;
+    g_engine.fade.SetOutput(g_screenEffects.Begin(g_engine.width, g_engine.height));
     if (g_inputs.settingsDirty.exchange(false) && !ApplySettings()) {
         g_inputs.settingsDirty = true;
         return;
@@ -2564,8 +2588,20 @@ JNIEXPORT void JNICALL JNI_FN(onDrawFrame)(JNIEnv*, jclass) {
     double end = NowSeconds();
     g_engine.fade.Draw(end);
     CaptureOutgoingFrame();
+    g_screenEffects.Present(g_engine.surfaceWidth, g_engine.surfaceHeight, end);
     TrackTransition(end, ThreadCpuSeconds() - cpuStart);
     UpdateFps(now);
+}
+
+// Strengths 0 to 3; all 0 turns the effects off.
+JNIEXPORT void JNICALL JNI_FN(setScreenEffects)(JNIEnv*, jclass, jint glow, jint scanlines, jint tube, jint noise) {
+    g_screenEffects.Set(glow, scanlines, tube, noise);
+}
+
+// Size of the picture, (width << 32) | height: smaller than the surface with screen effects.
+JNIEXPORT jlong JNICALL JNI_FN(getPictureSize)(JNIEnv*, jclass) {
+    std::lock_guard<std::mutex> lock(g_engineMutex);
+    return static_cast<jlong>(g_engine.width) << 32 | static_cast<jlong>(g_engine.height);
 }
 
 JNIEXPORT void JNICALL JNI_FN(release)(JNIEnv*, jclass) {

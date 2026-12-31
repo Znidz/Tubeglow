@@ -1,0 +1,278 @@
+From: Znidz
+Subject: [PATCH] Keep circles round by rendering presets on a square canvas
+
+With aspect correction enabled (the default, previously an unused flag), presets render on
+a square as large as the longer window side and its centre is shown. The parts outside the
+window are cropped. With direct output, the composite only shades the visible pixels.
+
+---
+diff --git a/src/api/include/projectM-4/parameters.h b/src/api/include/projectM-4/parameters.h
+index 9f3c8adf2..2000e26ef 100644
+--- a/src/api/include/projectM-4/parameters.h
++++ b/src/api/include/projectM-4/parameters.h
+@@ -281,10 +281,14 @@ PROJECTM_EXPORT void projectm_set_fps(projectm_handle instance, int32_t fps);
+ PROJECTM_EXPORT int32_t projectm_get_fps(projectm_handle instance);
+ 
+ /**
+- * @brief Enabled or disables aspect ratio correction in presets that support it.
++ * @brief Enables or disables aspect ratio correction for all presets.
+  *
+- * This sets a flag presets can use to aspect-correct rendered shapes, which otherwise would
+- * be distorted if the viewport isn't exactly square.
++ * If enabled, presets are rendered on a square canvas as large as the longer side of the window,
++ * and the center of it is displayed. Circles stay round in every preset, but on a widescreen window
++ * the top and bottom of the picture are cropped, and more pixels have to be rendered (1.78x at 16:9).
++ *
++ * If disabled, presets are rendered at the window size, and those which don't correct the aspect
++ * ratio themselves will look stretched.
+  *
+  * @param instance The projectM instance handle.
+  * @param enabled True to enable aspect correction, false to disable it. Default: true
+diff --git a/src/libprojectM/MilkdropPreset/MilkdropPreset.cpp b/src/libprojectM/MilkdropPreset/MilkdropPreset.cpp
+index 84dbb23d2..9882d0009 100755
+--- a/src/libprojectM/MilkdropPreset/MilkdropPreset.cpp
++++ b/src/libprojectM/MilkdropPreset/MilkdropPreset.cpp
+@@ -360,6 +360,8 @@ void MilkdropPreset::RenderFrame(const libprojectM::Audio::FrameAudioData& audio
+         glDrawBuffers(1, &drawBuffer);
+ #endif
+         m_state.compositeToDefaultFramebuffer = m_directFramebuffer == 0;
++        // A canvas larger than the target is cropped here, so the composite shader only runs for visible pixels.
++        glViewport(renderContext.outputOffsetX, renderContext.outputOffsetY, renderContext.viewportSizeX, renderContext.viewportSizeY);
+     }
+     else
+     {
+diff --git a/src/libprojectM/ProjectM.cpp b/src/libprojectM/ProjectM.cpp
+index 3ab57cad5..fe6d02831 100644
+--- a/src/libprojectM/ProjectM.cpp
++++ b/src/libprojectM/ProjectM.cpp
+@@ -26,6 +26,8 @@
+ #include "PresetFactoryManager.hpp"
+ #include "TimeKeeper.hpp"
+ 
++#include <algorithm>
++#include <cmath>
+ #include <Audio/PCM.hpp>
+ 
+ #include <Renderer/CopyTexture.hpp>
+@@ -230,7 +232,8 @@ void ProjectM::RenderFrame(uint32_t targetFramebufferObject /*= 0*/)
+     }
+ 
+     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, static_cast<GLuint>(targetFramebufferObject));
+-    glViewport(0, 0, renderContext.viewportSizeX, renderContext.viewportSizeY);
++    // The canvas can be larger than the window. It's centered, and GL clips everything outside the window.
++    glViewport(renderContext.outputOffsetX, renderContext.outputOffsetY, renderContext.viewportSizeX, renderContext.viewportSizeY);
+ 
+ #ifdef USE_GLES
+     // On WebGL2 / Chrome ANGLE, the default framebuffer's draw buffer must
+@@ -252,6 +255,9 @@ void ProjectM::RenderFrame(uint32_t targetFramebufferObject /*= 0*/)
+     // Draw user sprites
+     m_spriteManager->Draw(audioData, renderContext, targetFramebufferObject, {m_activePreset, m_transitioningPreset});
+ 
++    // Leave the application with a viewport matching its window.
++    glViewport(0, 0, static_cast<GLsizei>(m_windowWidth), static_cast<GLsizei>(m_windowHeight));
++
+     m_frameCount++;
+     m_previousFrameVolume = audioData.vol;
+ }
+@@ -353,7 +359,10 @@ void ProjectM::StartPresetTransition(std::unique_ptr<Preset>&& preset, bool hard
+ 
+     if (m_activePreset && !m_presetStartClean)
+     {
++        // This runs between frames, so the viewport still has the size of the window instead of the canvas.
++        glViewport(0, 0, static_cast<GLsizei>(CanvasWidth()), static_cast<GLsizei>(CanvasHeight()));
+         preset->DrawInitialImage(m_activePreset->OutputTexture(), GetRenderContext());
++        glViewport(0, 0, static_cast<GLsizei>(m_windowWidth), static_cast<GLsizei>(m_windowHeight));
+     }
+ 
+     if (hardCut)
+@@ -465,19 +474,28 @@ void ProjectM::CopyTextureToFramebuffer(uint32_t texture, int width, int height)
+ 
+ void ProjectM::BurnInTexture(uint32_t openGlTextureId, int left, int top, int width, int height)
+ {
++    // Convert window to canvas coordinates.
++    const auto canvasWidth = static_cast<int>(CanvasWidth());
++    const auto canvasHeight = static_cast<int>(CanvasHeight());
++    left += (canvasWidth - static_cast<int>(m_windowWidth)) / 2;
++    top += (canvasHeight - static_cast<int>(m_windowHeight)) / 2;
++
++    glViewport(0, 0, canvasWidth, canvasHeight);
++
+     if (m_activePreset)
+     {
+         m_activePreset->BindFramebuffer();
+-        m_textureCopier->Draw(*m_shaderCache, openGlTextureId, m_windowWidth, m_windowHeight, left, top, width, height);
++        m_textureCopier->Draw(*m_shaderCache, openGlTextureId, canvasWidth, canvasHeight, left, top, width, height);
+     }
+ 
+     if (m_transitioningPreset)
+     {
+         m_transitioningPreset->BindFramebuffer();
+-        m_textureCopier->Draw(*m_shaderCache, openGlTextureId, m_windowWidth, m_windowHeight, left, top, width, height);
++        m_textureCopier->Draw(*m_shaderCache, openGlTextureId, canvasWidth, canvasHeight, left, top, width, height);
+     }
+ 
+     Renderer::Framebuffer::Unbind();
++    glViewport(0, 0, static_cast<GLsizei>(m_windowWidth), static_cast<GLsizei>(m_windowHeight));
+ }
+ 
+ void ProjectM::SetPresetLocked(bool locked)
+@@ -670,17 +688,31 @@ void ProjectM::TouchDestroyAll()
+     // UNIMPLEMENTED
+ }
+ 
++auto ProjectM::CanvasWidth() const -> uint32_t
++{
++    return m_aspectCorrection ? std::max(m_windowWidth, m_windowHeight) : m_windowWidth;
++}
++
++auto ProjectM::CanvasHeight() const -> uint32_t
++{
++    return m_aspectCorrection ? std::max(m_windowWidth, m_windowHeight) : m_windowHeight;
++}
++
+ auto ProjectM::GetRenderContext() -> Renderer::RenderContext
+ {
+     Renderer::RenderContext ctx{};
+-    ctx.viewportSizeX = m_windowWidth;
+-    ctx.viewportSizeY = m_windowHeight;
++    const auto canvasWidth = CanvasWidth();
++    const auto canvasHeight = CanvasHeight();
++    ctx.viewportSizeX = static_cast<int>(canvasWidth);
++    ctx.viewportSizeY = static_cast<int>(canvasHeight);
++    ctx.outputOffsetX = (static_cast<int>(m_windowWidth) - ctx.viewportSizeX) / 2;
++    ctx.outputOffsetY = (static_cast<int>(m_windowHeight) - ctx.viewportSizeY) / 2;
+     ctx.time = static_cast<float>(m_timeKeeper->GetRunningTime());
+     ctx.progress = static_cast<float>(m_timeKeeper->PresetProgressA());
+     ctx.fps = static_cast<float>(m_targetFps);
+     ctx.frame = m_frameCount;
+-    ctx.aspectX = (m_windowHeight > m_windowWidth) ? static_cast<float>(m_windowWidth) / static_cast<float>(m_windowHeight) : 1.0f;
+-    ctx.aspectY = (m_windowWidth > m_windowHeight) ? static_cast<float>(m_windowHeight) / static_cast<float>(m_windowWidth) : 1.0f;
++    ctx.aspectX = (canvasHeight > canvasWidth) ? static_cast<float>(canvasWidth) / static_cast<float>(canvasHeight) : 1.0f;
++    ctx.aspectY = (canvasWidth > canvasHeight) ? static_cast<float>(canvasHeight) / static_cast<float>(canvasWidth) : 1.0f;
+     ctx.invAspectX = 1.0f / ctx.aspectX;
+     ctx.invAspectY = 1.0f / ctx.aspectY;
+ 
+@@ -704,6 +736,18 @@ auto ProjectM::GetRenderContext() -> Renderer::RenderContext
+     ctx.feedbackDetailAlpha = m_feedbackDetailAlpha;
+     ctx.lineReferenceWidth = m_lineReferenceWidth;
+     ctx.lineReferenceHeight = m_lineReferenceHeight;
++    if ((canvasWidth != m_windowWidth || canvasHeight != m_windowHeight) && m_windowWidth > 0 && m_windowHeight > 0 &&
++        m_lineReferenceWidth > 0 && m_lineReferenceHeight > 0)
++    {
++        // The reference size is meant for the window. Enlarge its area like the canvas, so lines, blur and the
++        // authored feedback canvas keep the same scale on screen as without the square canvas.
++        const double areaRatio = static_cast<double>(canvasWidth) * canvasHeight /
++                                 (static_cast<double>(m_windowWidth) * m_windowHeight);
++        const auto referenceSide = static_cast<int>(std::lround(
++            std::sqrt(static_cast<double>(m_lineReferenceWidth) * m_lineReferenceHeight * areaRatio)));
++        ctx.lineReferenceWidth = referenceSide;
++        ctx.lineReferenceHeight = referenceSide;
++    }
+     ctx.lineAntialiasing = m_lineAntialiasing;
+ 
+     return ctx;
+diff --git a/src/libprojectM/ProjectM.hpp b/src/libprojectM/ProjectM.hpp
+index 23d1c00fd..4da4ba5f9 100644
+--- a/src/libprojectM/ProjectM.hpp
++++ b/src/libprojectM/ProjectM.hpp
+@@ -356,6 +356,18 @@ private:
+ 
+     auto GetRenderContext() -> Renderer::RenderContext;
+ 
++    /**
++     * @brief Returns the width presets are rendered at.
++     * With aspect correction, the canvas is a square as large as the longer window side, so no preset
++     * can be stretched. The part outside the window is cropped evenly on both sides.
++     */
++    auto CanvasWidth() const -> uint32_t;
++
++    /**
++     * @brief Returns the height presets are rendered at. See CanvasWidth().
++     */
++    auto CanvasHeight() const -> uint32_t;
++
+     uint32_t m_meshX{32};              //!< Per-point mesh horizontal resolution.
+     uint32_t m_meshY{24};              //!< Per-point mesh vertical resolution.
+     uint32_t m_targetFps{35};          //!< Target frames per second.
+@@ -373,7 +385,7 @@ private:
+     bool m_hardCutEnabled{false};    //!< If true, hard cuts based on beat detection are enabled.
+     float m_hardCutSensitivity{2.0}; //!< Loudness sensitivity value for hard cuts.
+     float m_beatSensitivity{1.0};    //!< General beat sensitivity modifier for presets.
+-    bool m_aspectCorrection{true};   //!< If true, corrects aspect ratio for non-rectangular windows.
++    bool m_aspectCorrection{true};   //!< If true, presets are rendered on a square canvas and cropped to the window, so circles stay round.
+     float m_easterEgg{1.0};          //!< Random preset duration modifier. See TimeKeeper class.
+     float m_previousFrameVolume{};   //!< Volume in previous frame, used for hard cuts.
+     float m_texelOffsetX{0.0};       //!< Horizontal warp shader texel offset
+diff --git a/src/libprojectM/Renderer/PresetTransition.cpp b/src/libprojectM/Renderer/PresetTransition.cpp
+index e7060861e..307584e2a 100644
+--- a/src/libprojectM/Renderer/PresetTransition.cpp
++++ b/src/libprojectM/Renderer/PresetTransition.cpp
+@@ -77,6 +77,10 @@ void PresetTransition::Draw(const Preset& oldPreset,
+                                                          static_cast<float>(context.viewportSizeY),
+                                                          0.0f});
+ 
++    // gl_FragCoord is relative to the output framebuffer, but the shaders expect canvas coordinates.
++    m_transitionShader->SetUniformFloat2("_prjm_output_offset", {static_cast<float>(context.outputOffsetX),
++                                                                 static_cast<float>(context.outputOffsetY)});
++
+     m_transitionShader->SetUniformFloat4("durationParams", {linearProgress,
+                                                             cosineProgress,
+                                                             bicubicProgress,
+diff --git a/src/libprojectM/Renderer/RenderContext.hpp b/src/libprojectM/Renderer/RenderContext.hpp
+index df8bbb773..ad4ae2cb4 100644
+--- a/src/libprojectM/Renderer/RenderContext.hpp
++++ b/src/libprojectM/Renderer/RenderContext.hpp
+@@ -25,6 +25,8 @@ public:
+     float blendProgress{0.0f}; //!< Preset transition/blending progress.
+     int viewportSizeX{0};      //!< Horizontal viewport size in pixels
+     int viewportSizeY{0};      //!< Vertical viewport size in pixels
++    int outputOffsetX{0};      //!< X position of the (possibly larger) canvas in the output framebuffer. Zero or negative.
++    int outputOffsetY{0};      //!< Y position of the (possibly larger) canvas in the output framebuffer. Zero or negative.
+     float aspectX{1.0};        //!< X aspect ratio.
+     float aspectY{1.0};        //!< Y aspect ratio.
+     float invAspectX{1.0};     //!< Inverse X aspect ratio.
+diff --git a/src/libprojectM/Renderer/TransitionShaders/TransitionShaderHeaderGlsl330.frag b/src/libprojectM/Renderer/TransitionShaders/TransitionShaderHeaderGlsl330.frag
+index 251a7d60a..e88daac2f 100644
+--- a/src/libprojectM/Renderer/TransitionShaders/TransitionShaderHeaderGlsl330.frag
++++ b/src/libprojectM/Renderer/TransitionShaders/TransitionShaderHeaderGlsl330.frag
+@@ -1,5 +1,6 @@
+ // Uniforms
+ uniform vec3 iResolution;
++uniform vec2 _prjm_output_offset;
+ uniform vec4 durationParams;
+ uniform vec2 timeParams;
+ uniform float iFrameRate;
+diff --git a/src/libprojectM/Renderer/TransitionShaders/TransitionShaderMainGlsl330.frag b/src/libprojectM/Renderer/TransitionShaders/TransitionShaderMainGlsl330.frag
+index dcf454b48..a8212bbd6 100644
+--- a/src/libprojectM/Renderer/TransitionShaders/TransitionShaderMainGlsl330.frag
++++ b/src/libprojectM/Renderer/TransitionShaders/TransitionShaderMainGlsl330.frag
+@@ -4,7 +4,7 @@ void main() {
+ 
+     vec4 _user_out_color = vec4(1.0, 1.0, 1.0, 1.0);
+ 
+-    mainImage(_user_out_color, gl_FragCoord.xy);
++    mainImage(_user_out_color, gl_FragCoord.xy - _prjm_output_offset);
+ 
+     _prjm_transition_out = vec4(_user_out_color.xyz, 1.0);
+ }
+\ No newline at end of file
+diff --git a/src/libprojectM/UserSprites/MilkdropSprite.cpp b/src/libprojectM/UserSprites/MilkdropSprite.cpp
+index 2350ad217..99b0dd58c 100644
+--- a/src/libprojectM/UserSprites/MilkdropSprite.cpp
++++ b/src/libprojectM/UserSprites/MilkdropSprite.cpp
+@@ -264,6 +264,7 @@ void MilkdropSprite::Draw(const Audio::FrameAudioData& audioData,
+     if (burnIn)
+     {
+         // Also draw into all active preset main textures for next-frame burn-in effect
++        glViewport(0, 0, renderContext.viewportSizeX, renderContext.viewportSizeY);
+         for (const auto preset : presets)
+         {
+             if (!preset.get())
+@@ -277,6 +278,7 @@ void MilkdropSprite::Draw(const Audio::FrameAudioData& audioData,
+ 
+         // Reset to original FBO
+         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, static_cast<GLuint>(outputFramebufferObject));
++        glViewport(renderContext.outputOffsetX, renderContext.outputOffsetY, renderContext.viewportSizeX, renderContext.viewportSizeY);
+     }
+ 
+     m_texture->Unbind(0);

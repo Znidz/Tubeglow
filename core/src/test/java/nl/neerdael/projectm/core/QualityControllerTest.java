@@ -37,6 +37,17 @@ public class QualityControllerTest {
                 () -> new MemorySnapshot(4L << 30, 3L << 30, 128L << 20, false));
     }
 
+    /**
+     * Presets need 16/9 of the memory on their square canvas. Scales the available RAM above the reserve
+     * alike, so a sample written for the 16:9 allocation still sits at the same decision boundary.
+     */
+    private static MemorySnapshot squareCanvasMemory(long totalGb, long availableMbAt16By9) {
+        long total = totalGb << 30;
+        long reserve = RenderMemoryBudget.reserveBytes(new MemorySnapshot(total, 0, 128L << 20, false)) + (64L << 20);
+        long available = reserve + ((availableMbAt16By9 << 20) - reserve) * 16 / 9;
+        return new MemorySnapshot(total, available, 128L << 20, false);
+    }
+
     private static final class FakeMemory implements MemoryProvider {
         MemorySnapshot snapshot = new MemorySnapshot(4L << 30, 3L << 30, 128L << 20, false);
         int reads;
@@ -73,9 +84,9 @@ public class QualityControllerTest {
 
     @Test
     public void explicitResolutionChoicesFollowPanelAndDefaultToAuto() throws Exception {
-        assertArrayEquals(new int[]{0, 720, 1080, 1440, 2160, -1},
+        assertArrayEquals(new int[]{0, 360, 480, 540, 720, 1080, 1440, 2160, -1},
                 QualityController.resolutionModes(display(3840, 2160)));
-        assertArrayEquals(new int[]{0, 720, 1080, -1},
+        assertArrayEquals(new int[]{0, 360, 480, 540, 720, 1080, -1},
                 QualityController.resolutionModes(display(1920, 1080)));
         QualityController q = controller(display(3840, 2160), profile(DeviceProfile.Tier.HIGH),
                 0, h -> applied = h);
@@ -92,6 +103,28 @@ public class QualityControllerTest {
         q.setResolutionMode(1234, 1440);
         assertTrue(q.isAuto());
         assertEquals(1440, applied);
+    }
+
+    @Test
+    public void aSmallFixedSizeWorksBelowTheAutomaticMinimum() throws Exception {
+        QualityController q = controller(display(3840, 2160), profile(DeviceProfile.Tier.HIGH),
+                0, h -> applied = h);
+        q.setResolutionMode(360, 1440);
+        assertEquals(360, applied);
+        q.setResolutionMode(0, 360);
+        assertEquals("Auto keeps its own minimum", 720, applied);
+    }
+
+    @Test
+    public void aimingFor60DoesNotSkipMorePresetsThanAimingFor30() throws Exception {
+        QualityController q = controller(display(1920, 1080), profile(DeviceProfile.Tier.LOW),
+                0, h -> applied = h);
+        q.setTargetFps(60);
+        q.setSkipSlowPresets(true);
+        q.setMode(0, 360);
+        settle(q);
+        assertEquals(QualityController.ACTION_NONE, samples(q, 10, 20));
+        assertEquals(QualityController.ACTION_SKIP, samples(q, 5, 12));
     }
 
     @Test
@@ -186,7 +219,7 @@ public class QualityControllerTest {
         q.setResolutionMode(-1, 2160);
         q.onFpsSample(30);
         q.setResolutionMode(720, 2160); // requested, not yet rendered
-        memory.snapshot = new MemorySnapshot(4L << 30, 680L << 20, 128L << 20, false);
+        memory.snapshot = squareCanvasMemory(4, 680);
         q.setResolutionMode(-1, 2160);
         assertTrue("unrendered reduction supplies no resident credit", applied < 2160);
         q.onFpsSample(30);
@@ -227,7 +260,7 @@ public class QualityControllerTest {
         QualityController q = withMemory(memory, 4096);
         q.setResolutionMode(1440, 1440);
         q.onFpsSample(30);
-        memory.snapshot = new MemorySnapshot(4L << 30, 680L << 20, 128L << 20, false);
+        memory.snapshot = squareCanvasMemory(4, 680);
         q.setResolutionMode(-1, 1440);
         assertEquals(2160, applied);
     }
@@ -552,7 +585,7 @@ public class QualityControllerTest {
                 profile(DeviceProfile.Tier.STANDARD), 0, h -> applied = h);
         q.setTargetFps(30);
         q.setSkipSlowPresets(true);
-        q.setMode(0, 0);
+        q.setMode(0, 1080);
         assertEquals(1080, applied);
         settle(q);
         samples(q, 3, 7);
@@ -569,7 +602,7 @@ public class QualityControllerTest {
                 profile(DeviceProfile.Tier.STANDARD), 0, h -> applied = h);
         q.setTargetFps(30);
         q.setSkipSlowPresets(true);
-        q.setMode(0, 0);
+        q.setMode(0, 1080);
         settle(q);
         samples(q, 3, 20);
         assertEquals("one step down: slow, not severe", 900, applied);
@@ -824,7 +857,7 @@ public class QualityControllerTest {
         preserved.onFpsSample(60);
         QualityController recreated = withMemory(memory, 4096);
         recreated.setMode(0, 2160);
-        memory.snapshot = new MemorySnapshot(4L << 30, 530L << 20, 128L << 20, false);
+        memory.snapshot = squareCanvasMemory(4, 530);
         preserved.revalidateForResume(false);
         assertEquals("already allocated 4K fits existing headroom", 2160, preserved.currentHeight());
         recreated.revalidateForResume(true);
@@ -882,7 +915,7 @@ public class QualityControllerTest {
     @Test
     public void settingsBeforeFirstRenderedSampleBudgetTheFullStartupAllocation() throws Exception {
         FakeMemory memory = new FakeMemory();
-        memory.snapshot = new MemorySnapshot(4L << 30, 730L << 20, 128L << 20, false);
+        memory.snapshot = squareCanvasMemory(4, 730);
         QualityController q = withMemory(memory, 4096);
         q.setMode(0, 2160);
         assertEquals("the full Standard allocation fits", 2160, applied);
@@ -894,7 +927,7 @@ public class QualityControllerTest {
     @Test
     public void aConfirmedPositiveRenderedSampleAllowsIncrementalSettingsBudget() throws Exception {
         FakeMemory memory = new FakeMemory();
-        memory.snapshot = new MemorySnapshot(4L << 30, 730L << 20, 128L << 20, false);
+        memory.snapshot = squareCanvasMemory(4, 730);
         QualityController q = withMemory(memory, 4096);
         q.setMode(0, 2160);
         q.onPresetChanged(); // A confirmed draw can arrive inside the FPS settle period.
@@ -906,7 +939,7 @@ public class QualityControllerTest {
     @Test
     public void aZeroSampleCannotConfirmTheStartupAllocation() throws Exception {
         FakeMemory memory = new FakeMemory();
-        memory.snapshot = new MemorySnapshot(4L << 30, 730L << 20, 128L << 20, false);
+        memory.snapshot = squareCanvasMemory(4, 730);
         QualityController q = withMemory(memory, 4096);
         q.setMode(0, 2160);
         q.onFpsSample(0);
@@ -917,7 +950,7 @@ public class QualityControllerTest {
     @Test
     public void contextRecreationRequiresFullBudgetAgainUntilAConfirmedFrame() throws Exception {
         FakeMemory memory = new FakeMemory();
-        memory.snapshot = new MemorySnapshot(4L << 30, 730L << 20, 128L << 20, false);
+        memory.snapshot = squareCanvasMemory(4, 730);
         QualityController q = withMemory(memory, 4096);
         q.setMode(0, 2160);
         q.onFpsSample(60);
@@ -946,7 +979,7 @@ public class QualityControllerTest {
         QualityController q = withMemory(memory, 2048);
         q.setMode(0, 2160);
         q.onFpsSample(60); // Standard/no-blend resources are genuinely resident.
-        memory.snapshot = new MemorySnapshot(2L << 30, 1050L << 20, 128L << 20, false);
+        memory.snapshot = squareCanvasMemory(2, 1050);
         q.setTransitionSeconds(10);
         q.setNativeTrailsLevel(2);
         // Setters describe desired settings; neither intermediate allocation has reached GL.
@@ -1050,7 +1083,7 @@ public class QualityControllerTest {
             controller[0] = q;
             q.setMode(0, 2160);
             q.onFpsSample(60);
-            memory.snapshot = new MemorySnapshot(2L << 30, 650L << 20, 128L << 20, false);
+            memory.snapshot = squareCanvasMemory(2, 650);
             int reads = memory.reads;
             changingTopology[0] = true;
             q.setRenderAllocationSettings(enableTrails ? 2 : 0, enableTrails ? 0 : 10);
@@ -1080,7 +1113,7 @@ public class QualityControllerTest {
         QualityController q = withMemory(memory, 4096);
         q.setRenderAllocationSettings(2, 10);
         q.setMode(0, 2160); // No confirmed rendered sample yet.
-        memory.snapshot = new MemorySnapshot(4L << 30, 730L << 20, 128L << 20, false);
+        memory.snapshot = squareCanvasMemory(4, 730);
         q.setRenderAllocationSettings(2, 0);
         q.revalidateForAllocationChange();
         assertEquals("an unrendered reduction still needs the full remaining allocation", 1800, applied);

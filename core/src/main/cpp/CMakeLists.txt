@@ -109,7 +109,7 @@ set(CMAKE_PROJECT_VERSION_MINOR ${CMAKE_MATCH_2})
 set(CMAKE_PROJECT_VERSION_PATCH ${CMAKE_MATCH_3})
 add_subdirectory(${PROJECTM_SOURCE} projectm EXCLUDE_FROM_ALL)
 
-add_library(projectmtv SHARED native-lib.cpp snapshot_fade.cpp preset_prewarm.cpp)
+add_library(projectmtv SHARED native-lib.cpp snapshot_fade.cpp screen_effects.cpp preset_prewarm.cpp)
 
 # Always optimise the JNI layer, also in debug builds that are sideloaded onto TVs.
 target_compile_options(projectmtv PRIVATE -O2 -Wall -Wextra -Wno-unused-parameter)

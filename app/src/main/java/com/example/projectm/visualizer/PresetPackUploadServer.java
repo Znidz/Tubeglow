@@ -237,14 +237,14 @@ final class PresetPackUploadServer implements Closeable {
 
     private static String page() {
         return "<!doctype html><html lang='en'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
-                + "<title>ProjectM TV · Custom presets</title><style>"
+                + "<title>Tubeglow · Custom presets</title><style>"
                 + "body{margin:0;background:#121212;color:#fafafa;font:18px system-ui,sans-serif;line-height:1.5}"
                 + "main{max-width:36rem;margin:6vh auto;padding:24px}h1{font-size:32px;line-height:1.2}"
                 + "label{display:block;margin:24px 0 10px;font-weight:600}input{display:block;max-width:100%;margin-bottom:24px}"
                 + "button{background:#fafafa;color:#121212;border:0;border-radius:4px;padding:12px 20px;font:inherit;cursor:pointer}"
                 + "button:disabled{opacity:.5}button:focus-visible,input:focus-visible{outline:3px solid #5ad4ff;outline-offset:4px}"
                 + "progress{width:100%;margin-top:24px}small{color:#bbb}#status{min-height:3em}</style>"
-                + "<main><small>ProjectM TV</small><h1>Upload preset pack</h1>"
+                + "<main><small>Tubeglow</small><h1>Upload preset pack</h1>"
                 + "<p>Choose one ZIP with up to 50,000 MilkDrop presets and their textures. PNG, JPG, JPEG, TGA, BMP, DIB and DDS images are imported. Other files are ignored.</p>"
                 + "<p>This replaces your previous custom pack and selects <strong>Custom</strong> on the TV. A failed upload keeps your previous pack.</p>"
                 + "<form id='form'><label for='zip'>Preset ZIP</label><input id='zip' type='file' accept='.zip,application/zip' required>"

@@ -21,6 +21,7 @@ public class VisualizerView extends GLSurfaceView {
     private static final String TAG = "VisualizerView";
 
     private int frameDivisor = 1;
+    private int outputWidth, outputHeight;
     private boolean paced;
     private long vsyncCount;
     private final Choreographer.FrameCallback vsync = new Choreographer.FrameCallback() {
@@ -43,6 +44,12 @@ public class VisualizerView extends GLSurfaceView {
         // RGB888 without alpha, depth or stencil: projectM renders to its own framebuffers.
         setEGLConfigChooser(8, 8, 8, 0, 0, 0);
         setPreserveEGLContextOnPause(true);
+    }
+
+    /** Surface size for screen effects, or 0: the surface has the render size. Applies at the next render size. */
+    public void setOutputSize(int width, int height) {
+        outputWidth = width;
+        outputHeight = height;
     }
 
     public void start(Renderer renderer) {
@@ -100,6 +107,11 @@ public class VisualizerView extends GLSurfaceView {
     }
 
     public void setRenderSize(int width, int height) {
+        if (outputHeight > height) {
+            // Screen effects stretch the small picture themselves, at this size.
+            width = outputWidth;
+            height = outputHeight;
+        }
         getHolder().setFixedSize(width, height);
         Log.i(TAG, "Render size " + width + "x" + height);
     }

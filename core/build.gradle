@@ -53,7 +53,8 @@ android {
             }
         }
         ndk {
-            abiFilters "armeabi-v7a", "arm64-v8a"
+            // -PtubeglowAbis=x86 builds for the emulated TV that GitHub tries the app on.
+            abiFilters(*providers.gradleProperty("tubeglowAbis").getOrElse("armeabi-v7a,arm64-v8a").split(","))
         }
     }
     testOptions {
