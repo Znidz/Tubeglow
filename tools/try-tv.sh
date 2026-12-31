@@ -5,7 +5,7 @@ P=com.znidz.tubeglow; A=com.example.projectm.visualizer.MainActivity; ADB=$(comm
 adb() { timeout -k 5 "${T:-60}" "$ADB" "$@"; }
 mkdir -p shots
 snap() { adb exec-out screencap -p > "shots/$1.png"; }
-key() { for k in "$@"; do adb shell input keyevent "$k"; sleep .5; done; }
+key() { for k in "$@"; do adb shell input keyevent "$k"; sleep 1; done; }
 T=300 adb install app/build/outputs/apk/release/app-release.apk || exit 1
 adb shell pm grant $P android.permission.RECORD_AUDIO
 adb shell settings put secure immersive_mode_confirmations confirmed
@@ -13,6 +13,7 @@ sleep 40  # a television takes its time to show its own home screen
 adb logcat -c
 for t in 1 2 3; do adb shell am start -W -n $P/$A | grep -E "Status|TotalTime" && break; adb shell am force-stop $P; sleep 5; done
 sleep 25; snap 1-start
+key DPAD_RIGHT DPAD_CENTER; sleep 3  # dismisses the question about track titles
 key DPAD_CENTER; sleep 2; snap 2-menu
 key DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN; snap 3-row; key DPAD_CENTER; sleep 2; snap 4-effects
 key DPAD_RIGHT DPAD_DOWN DPAD_RIGHT; sleep 2; snap 5-stronger
