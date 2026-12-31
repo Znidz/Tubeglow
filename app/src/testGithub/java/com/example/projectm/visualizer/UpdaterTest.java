@@ -22,7 +22,7 @@ public class UpdaterTest {
     }
     @Test
     public void updatesStayOnTheInstalledPlatform() {
-        assertEquals(BuildConfig.TOUCHSCREEN ? "projectM-Android-2.3.40.apk" : "projectM-TV-2.3.40.apk",
+        assertEquals(BuildConfig.TOUCHSCREEN ? "Tubeglow-Phone-2.3.40.apk" : "Tubeglow-2.3.40.apk",
                 Updater.apkName("2.3.40"));
     }
 
