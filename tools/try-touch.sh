@@ -6,23 +6,27 @@ mkdir -p shots; snap() { adb exec-out screencap -p > "shots/$1.png"; }
 bad() { echo "BAD: $1"; BAD=1; }
 views() { adb shell dumpsys activity top | tr -d '\r'; }
 shown() { views | grep -qE "\{[0-9a-f]+ V.*app:id/$1\}"; }                # the view is there and not GONE
+# A menu closes by itself after 10 seconds, which a slow machine can use up before it has answered: so what should open gets three tries,
+# each from a closed menu, and is asked about before any picture is taken.
+opens() { local v=$1 t; shift; for t in 1 2 3; do sleep 12; "$@"; shown $v && { [ $t = 1 ] || echo "$v: seen at try $t"; return 0; }; done; return 1; }
+tap_picture() { adb shell input tap $((W/4)) $((H/2)); sleep 1; }
+tap_row() { tap_picture; adb shell input tap $XY; sleep 1; }
 T=300 adb install ~/apk/app-release.apk || exit 1
 adb shell pm grant $P android.permission.RECORD_AUDIO; adb shell settings put secure immersive_mode_confirmations confirmed; adb shell settings put global hide_error_dialogs 1; sleep 10; adb logcat -c
 for t in 1 2 3; do adb shell am start -W -n $P/$A | grep -E "Status|TotalTime" && break; adb shell am force-stop $P; sleep 5; done
 sleep 25; snap 1-start; adb shell input keyevent BACK; sleep 2               # closes the question about track titles
 read W H < <(adb exec-out screencap -p | python3 -c 'import sys,struct; print(*struct.unpack(">II", sys.stdin.buffer.read(24)[16:24]))'); echo "picture $W x $H"
 shown overlay_menu && bad "the menu is open before a tap"
-adb shell input tap $((W/4)) $((H/2)); sleep 2; snap 2-menu; shown overlay_menu || bad "a tap does not open the menu"
-# The menu closes by itself after 10 seconds, which this slow machine can use up: so it is opened again, and touched at once.
-sleep 10; shown overlay_menu && bad "the menu does not close by itself"; adb shell input tap $((W/4)) $((H/2)); sleep 1
+opens overlay_menu tap_picture || bad "a tap does not open the menu"; snap 2-menu
+sleep 12; shown overlay_menu && bad "the menu does not close by itself"; adb shell input tap $((W/4)) $((H/2)); sleep 1
 adb shell input swipe $((W*3/4)) $((H*4/5)) $((W*3/4)) $((H/5)) 400; sleep 1; snap 3-scrolled
 adb shell input tap $((W/4)) $((H/2)); sleep 2; snap 4-closed; shown overlay_menu && bad "a tap beside it does not close the menu"
 N() { adb logcat -d | grep -cE "$1"; }; adb logcat -d > shots/before.txt
 adb shell input swipe $((W*3/4)) $((H/2)) $((W/4)) $((H/2)) 300; sleep 7; snap 5-swiped
 adb logcat -d > shots/log.txt; echo "--- said after the swipe"; tail -n +$(($(wc -l < shots/before.txt) + 1)) shots/log.txt | grep -iE "preset|projectm" | cut -c1-200 | head
 shown overlay_menu && bad "a swipe opened the menu"
-XY=$(views | python3 tools/find-view.py row_music_category); echo "row at $XY"; adb shell input tap $((W/4)) $((H/2)); sleep 1
-[ -n "$XY" ] && { adb shell input tap $XY; sleep 2; snap 6-mood; shown mood_menu || bad "a tap on a row does nothing"; } || bad "no row to tap"
+XY=$(views | python3 tools/find-view.py row_music_category); echo "row at $XY"
+[ -n "$XY" ] && { opens mood_menu tap_row || bad "a tap on a row does nothing"; snap 6-mood; } || bad "no row to tap"
 grep -E "FATAL|AndroidRuntime: |UnsatisfiedLink|backtrace|#0[0-9] pc" shots/log.txt | cut -c1-220 | tail -40
 pip3 install -q --break-system-packages pillow; python3 - <<'E'
 import base64, glob, io
