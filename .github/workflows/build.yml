@@ -105,6 +105,12 @@ jobs:
           for f in /tmp/aab/base/lib/arm64-v8a/*; do a=$(readelf -lW "$f" | awk '$1 == "LOAD" { print $NF }' | sort -u | tr '\n' ' '); echo "$(basename "$f") $a"; [ "$a" = "0x4000 " ] || { echo "::error::$f is not ready for 16 KB pages"; exit 1; }; done
       - uses: actions/upload-artifact@v4
         with: { name: "Tubeglow-Play-${{ matrix.kind }}", path: dist, if-no-files-found: error }
+      - name: The same as an APK, to put on a device by hand
+        run: |
+          ./gradlew :app:assemble${{ matrix.task }}Release -PprojectmDistribution=play -PandroidTouchscreen=${{ matrix.touch }} --no-daemon --stacktrace
+          mkdir -p hand && cp app/build/outputs/apk/${{ matrix.flavor }}/release/*.apk hand/Tubeglow-${{ matrix.kind }}.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: "Tubeglow-try-${{ matrix.kind }}", path: hand, if-no-files-found: error }
       - name: The same for the emulator
         run: |
           ./gradlew :app:assemble${{ matrix.task }}Release -PprojectmDistribution=play -PandroidTouchscreen=${{ matrix.touch }} -PtubeglowAbis=${{ matrix.arch }} --no-daemon --stacktrace
