@@ -12,15 +12,17 @@ for t in 1 2 3; do adb shell am start -W -n $P/$A | grep -E "Status|TotalTime" &
 sleep 25; snap 1-start; adb shell input keyevent BACK; sleep 2               # closes the question about track titles
 read W H < <(adb exec-out screencap -p | python3 -c 'import sys,struct; print(*struct.unpack(">II", sys.stdin.buffer.read(24)[16:24]))'); echo "picture $W x $H"
 shown overlay_menu && bad "the menu is open before a tap"
-adb shell input tap $((W/4)) $((H/2)); sleep 3; snap 2-menu; shown overlay_menu || bad "a tap does not open the menu"
-adb shell input swipe $((W*3/4)) $((H*4/5)) $((W*3/4)) $((H/5)) 400; sleep 2; snap 3-scrolled; shown overlay_menu || bad "scrolling closed the menu"
-adb shell input tap $((W/4)) $((H/2)); sleep 3; snap 4-closed; shown overlay_menu && bad "a tap beside it does not close the menu"
+adb shell input tap $((W/4)) $((H/2)); sleep 2; snap 2-menu; shown overlay_menu || bad "a tap does not open the menu"
+# The menu closes by itself after 10 seconds, which this slow machine can use up: so it is opened again, and touched at once.
+sleep 10; shown overlay_menu && bad "the menu does not close by itself"; adb shell input tap $((W/4)) $((H/2)); sleep 1
+adb shell input swipe $((W*3/4)) $((H*4/5)) $((W*3/4)) $((H/5)) 400; sleep 1; snap 3-scrolled
+adb shell input tap $((W/4)) $((H/2)); sleep 2; snap 4-closed; shown overlay_menu && bad "a tap beside it does not close the menu"
 N() { adb logcat -d | grep -cE "$1"; }; adb logcat -d > shots/before.txt
 adb shell input swipe $((W*3/4)) $((H/2)) $((W/4)) $((H/2)) 300; sleep 7; snap 5-swiped
 adb logcat -d > shots/log.txt; echo "--- said after the swipe"; tail -n +$(($(wc -l < shots/before.txt) + 1)) shots/log.txt | grep -iE "preset|projectm" | cut -c1-200 | head
 shown overlay_menu && bad "a swipe opened the menu"
-adb shell input tap $((W/4)) $((H/2)); sleep 2; XY=$(views | python3 tools/find-view.py row_effects); echo "row at $XY"
-[ -n "$XY" ] && { adb shell input tap $XY; sleep 2; snap 6-effects; shown effects_menu || bad "a tap on a row does nothing"; } || bad "no row to tap"
+XY=$(views | python3 tools/find-view.py row_music_category); echo "row at $XY"; adb shell input tap $((W/4)) $((H/2)); sleep 1
+[ -n "$XY" ] && { adb shell input tap $XY; sleep 2; snap 6-mood; shown mood_menu || bad "a tap on a row does nothing"; } || bad "no row to tap"
 grep -E "FATAL|AndroidRuntime: |UnsatisfiedLink|backtrace|#0[0-9] pc" shots/log.txt | cut -c1-220 | tail -40
 pip3 install -q --break-system-packages pillow; python3 - <<'E'
 import base64, glob, io

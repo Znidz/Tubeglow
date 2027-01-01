@@ -779,6 +779,10 @@ public class MainActivity extends Activity {
             if (event.getActionMasked() == MotionEvent.ACTION_CANCEL) swipeDirection[0] = 0;
             return true;
         });
+        // A phone is too low for the whole menu: a bar that stays shows that there is more below.
+        for (View panel : new View[]{mainMenu, advancedMenu, trackMenu, moodMenu, effectsMenu}) {
+            panel.setScrollbarFadingEnabled(false);
+        }
         touchNavigation(R.id.menu_close, "Close menu", Menu.NONE);
         touchNavigation(R.id.advanced_back, "Back to menu", Menu.MAIN);
         touchNavigation(R.id.track_back, "Back to menu", Menu.MAIN);
