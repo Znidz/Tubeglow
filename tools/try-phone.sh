@@ -19,10 +19,13 @@ S=$(adb exec-out screencap -p | python3 -c 'import sys,struct; b=sys.stdin.buffe
 key BACK; sleep 1  # closes the question about track titles
 tap $((W/2)) $((H/2)); snap 2-touch; tap $((W/2)) $((H/2)); snap 3-touch
 key KEYCODE_MENU; sleep 2; snap 4-menu
-key BACK; sleep 2; snap 5-back; adb shell dumpsys window | grep -m1 mCurrentFocus | grep -q $P || { echo "BACK LEFT THE APP WITH THE MENU OPEN"; BAD=1; }
+# The menu hides itself after 10 seconds, which a slow picture can use up, and then Back rightly leaves the app:
+# open it afresh and press Back at once.
+sleep 12; adb shell "date +%T.%N; input keyevent KEYCODE_MENU; sleep 1; input keyevent BACK; date +%T.%N"; sleep 2; snap 5-back; adb shell dumpsys window | grep -m1 mCurrentFocus | grep -q $P || { echo "BACK LEFT THE APP WITH THE MENU OPEN"; BAD=1; }
 key DPAD_RIGHT; sleep 6; snap 6-next
 key HOME; sleep 3; adb shell am start -W -n $P/$A > /dev/null; sleep 8; snap z-again
 adb logcat -d > shots/log.txt
+adb logcat -d -b events | grep -E "wm_(finish|destroy|pause|stop|create)_activity|wm_on_(create|destroy|paused)_called" | grep -i tubeglow | cut -c1-200
 grep -E "Render size|GL:|STATS|Screen effects|No .* buffer|STARTUP" shots/log.txt | cut -c1-200 | tail -40
 grep -E "FATAL|AndroidRuntime: |UnsatisfiedLink|backtrace|#0[0-9] pc" shots/log.txt | cut -c1-220 | tail -40
 pip3 install -q --break-system-packages pillow; python3 - <<'P'
