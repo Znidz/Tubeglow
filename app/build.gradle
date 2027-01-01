@@ -1,6 +1,6 @@
 // Floors for this release line. CI derives each patch/code from first-parent main history.
 // Reset all three only for a planned new release line; routine PRs need no version bump.
-def baseVersionName = "0.1.0"
+def baseVersionName = "0.2.0"
 def baseVersionCode = 1
 def baseVersionCommit = "8b70620339018cfaf5ac05acdb4ea8104dc2eb59"
 
@@ -24,6 +24,8 @@ def overrideValue = { String property, String environment, String fallback ->
     }
     supplied ?: configured ?: fallback
 }
+// Where Update in the menu looks. Only the test of it (tools/try-tv.sh) names another place, without https.
+def releases = providers.gradleProperty('tubeglowReleases').getOrElse('https://github.com/Znidz/Tubeglow/releases')
 def releaseVersion = overrideValue('projectmReleaseVersion', 'PROJECTM_RELEASE_VERSION', baseVersionName)
 def releaseCode = overrideValue('projectmReleaseVersionCode', 'PROJECTM_RELEASE_VERSION_CODE', baseVersionCode.toString())
 if (!(releaseVersion ==~ /\d+\.\d+\.\d+(-ci\.\d+)?/)) {
@@ -50,7 +52,8 @@ android {
         buildConfigField "boolean", "FDROID", fdroid.toString()
         buildConfigField "boolean", "PLAY", play.toString()
         buildConfigField "String", "APK_PREFIX", touchscreen ? '"Tubeglow-Phone-"' : '"Tubeglow-"'
-        manifestPlaceholders = [leanbackRequired: !touchscreen, touchscreenRequired: touchscreen,
+        buildConfigField "String", "RELEASES", "\"${releases}\""
+        manifestPlaceholders = [cleartext: releases.startsWith('http:').toString(), leanbackRequired: !touchscreen, touchscreenRequired: touchscreen,
                                 appTheme: touchscreen ? "@style/Theme.Touchscreen" : "@style/Theme.Leanback"]
         resValue "string", "app_name", appLabel
         minSdkVersion 21
@@ -124,6 +127,7 @@ android {
         sourceSets.getByName(playFlavor).manifest.srcFile touchscreen ? 'src/playTouch/AndroidManifest.xml' : 'src/play/AndroidManifest.xml'
     }
     sourceSets.main.java.srcDir "src/${distribution}/java"
+    if (!play) sourceSets.main.java.srcDir "src/selfupdate/java"  // Update in the menu: Google Play has its own
     sourceSets.test.java.srcDir fdroid ? 'src/testFdroid/java' : 'src/testGithub/java'
     if (touchscreen) {
         [sourceSets.debug, sourceSets.release, sourceSets.profile].each { it.res.srcDir "src/touch/res" }

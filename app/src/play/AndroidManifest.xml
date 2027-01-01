@@ -2,6 +2,7 @@
 <!-- Google Play installs the updates, so nothing here hands an APK to Android's installer. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove" />
     <application>
         <provider android:name="com.example.projectm.visualizer.UpdateFileProvider" tools:node="remove" />
     </application>

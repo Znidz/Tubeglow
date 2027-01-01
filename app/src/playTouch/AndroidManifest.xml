@@ -3,6 +3,7 @@
      Back would no longer arrive as a key, and tablets would ignore the landscape orientation. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove" />
     <application android:enableOnBackInvokedCallback="false" tools:targetApi="33">
         <property android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY" android:value="true" />
         <provider android:name="com.example.projectm.visualizer.UpdateFileProvider" tools:node="remove" />

@@ -38,24 +38,37 @@
             android:layout_height="wrap_content"
             android:orientation="vertical">
 
-            <TextView
+            <com.example.projectm.visualizer.TapeText
                 android:id="@+id/track_primary"
                 style="@style/Overlay.TrackLine"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:textColor="@color/text_primary"
-                android:textSize="28sp" />
+                android:textSize="32sp" />
 
-            <TextView
+            <com.example.projectm.visualizer.TapeText
                 android:id="@+id/track_secondary"
                 style="@style/Overlay.TrackLine"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
                 android:textColor="@color/track_title"
-                android:textSize="22sp" />
+                android:textSize="24sp" />
         </LinearLayout>
     </LinearLayout>
+
+    <!-- Clock: small, in the corner, as in Android TV's screensaver; away while a menu is open -->
+    <com.example.projectm.visualizer.TapeText
+        android:id="@+id/clock"
+        android:alpha="0.85"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|end"
+        android:layout_marginEnd="@dimen/safe_horizontal"
+        android:layout_marginBottom="@dimen/safe_vertical"
+        android:textColor="@color/text_primary"
+        android:textSize="24sp"
+        android:visibility="gone" />
 
     <!-- Settings panel: compact card inside the overscan-safe area -->
     <ScrollView
@@ -78,15 +91,25 @@
             android:paddingEnd="12dp"
             android:paddingBottom="12dp">
 
+        <!-- Name and version -->
+        <com.example.projectm.visualizer.TapeText
+            android:id="@+id/app_version"
+            style="@style/Overlay.Title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_marginEnd="12dp"
+            android:layout_marginBottom="10dp" />
+
         <!-- Current preset -->
-        <TextView
+        <com.example.projectm.visualizer.TapeText
             style="@style/Overlay.Caption"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="12dp"
             android:text="Preset" />
 
-        <TextView
+        <com.example.projectm.visualizer.TapeText
             android:id="@+id/preset_name"
             style="@style/Overlay.Title"
             android:layout_width="match_parent"
@@ -96,7 +119,7 @@
             android:layout_marginEnd="12dp"
             android:text="Loading…" />
 
-        <TextView
+        <com.example.projectm.visualizer.TapeText
             android:id="@+id/preset_meta"
             style="@style/Overlay.Meta"
             android:layout_width="match_parent"
@@ -115,7 +138,7 @@
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <TextView
+            <com.example.projectm.visualizer.TapeText
                 style="@style/Overlay.Meta"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -129,7 +152,7 @@
                 android:layout_marginEnd="10dp"
                 android:layout_weight="1" />
 
-            <TextView
+            <com.example.projectm.visualizer.TapeText
                 android:id="@+id/audio_status"
                 style="@style/Overlay.Meta"
                 android:layout_width="wrap_content"
@@ -212,7 +235,17 @@
             android:layout_height="wrap_content" />
 
         <com.example.projectm.visualizer.OptionRow
+            android:id="@+id/row_clock"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <com.example.projectm.visualizer.OptionRow
             android:id="@+id/row_advanced"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <com.example.projectm.visualizer.OptionRow
+            android:id="@+id/row_update"
             android:layout_width="match_parent"
             android:layout_height="wrap_content" />
 
@@ -224,17 +257,16 @@
             android:background="@drawable/divider" />
 
         <!-- Status: fixed width so frequent text updates do not trigger relayouts -->
-        <TextView
+        <com.example.projectm.visualizer.TapeText
             android:id="@+id/status_line"
             style="@style/Overlay.Meta"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginStart="12dp"
             android:layout_marginEnd="12dp"
-            android:fontFamily="monospace"
             android:text="" />
 
-        <TextView
+        <com.example.projectm.visualizer.TapeText
             android:id="@+id/version_info"
             style="@style/Overlay.Meta"
             android:singleLine="false"
@@ -243,10 +275,10 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="12dp"
             android:layout_marginEnd="12dp"
-            android:layout_marginTop="2dp"
+            android:layout_marginTop="4dp"
             android:text="" />
 
-        <TextView
+        <com.example.projectm.visualizer.TapeText
             android:id="@+id/menu_close"
             style="@style/Overlay.Meta"
             android:layout_width="match_parent"
@@ -280,14 +312,14 @@
             android:paddingEnd="12dp"
             android:paddingBottom="12dp">
 
-            <TextView
+            <com.example.projectm.visualizer.TapeText
                 style="@style/Overlay.Caption"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="12dp"
                 android:text="Settings  ›  Advanced" />
 
-            <TextView
+            <com.example.projectm.visualizer.TapeText
                 style="@style/Overlay.Meta"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -379,7 +411,7 @@
                 android:layout_marginTop="6dp"
                 android:background="@drawable/divider" />
 
-            <TextView
+            <com.example.projectm.visualizer.TapeText
             android:id="@+id/advanced_back"
                 style="@style/Overlay.Meta"
                 android:layout_width="match_parent"
@@ -413,14 +445,14 @@
             android:paddingEnd="12dp"
             android:paddingBottom="12dp">
 
-            <TextView
+            <com.example.projectm.visualizer.TapeText
                 style="@style/Overlay.Caption"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="12dp"
                 android:text="Settings  ›  Preset mood" />
 
-            <TextView
+            <com.example.projectm.visualizer.TapeText
                 android:id="@+id/mood_header"
                 style="@style/Overlay.Meta"
                 android:layout_width="match_parent"
@@ -459,7 +491,7 @@
                 android:layout_marginTop="6dp"
                 android:background="@drawable/divider" />
 
-            <TextView
+            <com.example.projectm.visualizer.TapeText
                 android:id="@+id/mood_back"
                 style="@style/Overlay.Meta"
                 android:layout_width="match_parent"
@@ -492,14 +524,14 @@
             android:paddingEnd="12dp"
             android:paddingBottom="12dp">
 
-        <TextView
+        <com.example.projectm.visualizer.TapeText
             style="@style/Overlay.Caption"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="12dp"
             android:text="Settings  ›  Track display" />
 
-        <TextView
+        <com.example.projectm.visualizer.TapeText
             style="@style/Overlay.Meta"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -535,7 +567,7 @@
             android:layout_marginTop="6dp"
             android:background="@drawable/divider" />
 
-        <TextView
+        <com.example.projectm.visualizer.TapeText
             android:id="@+id/track_back"
             style="@style/Overlay.Meta"
             android:layout_width="match_parent"
@@ -567,14 +599,14 @@
             android:paddingEnd="12dp"
             android:paddingBottom="12dp">
 
-        <TextView
+        <com.example.projectm.visualizer.TapeText
             style="@style/Overlay.Caption"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="12dp"
             android:text="Settings  ›  Screen effects" />
 
-        <TextView
+        <com.example.projectm.visualizer.TapeText
             style="@style/Overlay.Meta"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -615,7 +647,7 @@
             android:layout_marginTop="6dp"
             android:background="@drawable/divider" />
 
-        <TextView
+        <com.example.projectm.visualizer.TapeText
             android:id="@+id/effects_back"
             style="@style/Overlay.Meta"
             android:layout_width="match_parent"
@@ -642,18 +674,17 @@
         android:visibility="gone">
 
         <!-- Diagnostics -->
-        <TextView
+        <com.example.projectm.visualizer.TapeText
             style="@style/Overlay.Caption"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginBottom="6dp"
             android:text="Diagnostics" />
 
-        <TextView
+        <com.example.projectm.visualizer.TapeText
             android:id="@+id/diagnostics"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:fontFamily="monospace"
             android:lineSpacingExtra="2dp"
             android:textColor="@color/text_tertiary"
             android:textSize="12sp" />
@@ -688,14 +719,14 @@
             android:tint="@color/accent"
             android:importantForAccessibility="no" />
 
-        <TextView
+        <com.example.projectm.visualizer.TapeText
             android:id="@+id/now_playing_text"
             style="@style/Overlay.Marquee"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:maxWidth="420dp"
             android:textColor="@color/text_primary"
-            android:textSize="15sp" />
+            android:textSize="16sp" />
     </LinearLayout>
 
 </FrameLayout>

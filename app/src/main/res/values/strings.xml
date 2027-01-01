@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Tubeglow</string>
-    <string name="engine_version_info">Tubeglow %1$s\nBased on ProjectM TV 2.3.57 by John Neerdael\nprojectM %2$s · 6f6480746</string>
+    <string name="engine_version_info">Based on ProjectM TV 2.3.57 by John Neerdael\nprojectM %1$s · 6f6480746</string>
     <string name="resolution">Resolution</string>
     <string name="resolution_auto">Auto</string>
     <string name="resolution_native">Native (%1$s)</string>

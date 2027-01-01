@@ -15,7 +15,8 @@ Changed on 31 December 2026:
 - **Sizes of 360, 480 and 540 lines**, under Advanced > Resolution. 360 is the default.
 - **Aims for 60 fps** instead of 30. Visuals are still only skipped below 15 fps.
 - **Memory estimates** allow for the square.
-- Its own name, icon and app ID, so it installs next to ProjectM TV. Automatic updates are removed.
+- Its own name, icon and app ID, so it installs next to ProjectM TV. Automatic updates are removed: **Update** in the menu looks for a newer version when you choose it, and choosing it again installs it.
+- **Camcorder text** in the menu, and a **clock** you can switch on. The letters are Terminus Font's (`tools/make-font.py`).
 
 ## Use
 
@@ -23,7 +24,7 @@ Play music on the same TV with another app, then open Tubeglow. Left and right o
 
 ## Build
 
-GitHub builds every push to `main` (`.github/workflows/build.yml`) and tries the app on an emulated TV. The APK is on the Releases page. On your own computer: `git submodule update --init --recursive`, then `./gradlew :app:assembleRelease`.
+GitHub builds every push to `main` (`.github/workflows/build.yml`) and tries the app on an emulated TV, updating itself included. A new version number in `app/build.gradle`, with its "New in" in `docs/release-notes.md`, is then published on the Releases page. Releases are signed with the key in the repository's secrets `ANDROID_KEYSTORE_B64` and `ANDROID_KEYSTORE_PASS`, and are not made without it. On your own computer: `git submodule update --init --recursive`, then `./gradlew :app:assembleRelease`.
 
 ## Licence
 
