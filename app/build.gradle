@@ -1,6 +1,6 @@
 // Floors for this release line. CI derives each patch/code from first-parent main history.
 // Reset all three only for a planned new release line; routine PRs need no version bump.
-def baseVersionName = "0.2.0"
+def baseVersionName = "0.2.1"
 def baseVersionCode = 1
 def baseVersionCommit = "8b70620339018cfaf5ac05acdb4ea8104dc2eb59"
 

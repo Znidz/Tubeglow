@@ -20,7 +20,7 @@ Changed on 31 December 2026:
 
 ## Use
 
-Play music on the same TV with another app, then open Tubeglow. Left and right on the remote change the visual, OK opens the menu, Back closes it.
+Play music on the same TV with another app, then open Tubeglow. Left and right on the remote change the visual, OK opens the menu, Back closes it. On a phone or tablet, tap for the menu and swipe left or right to change the visual.
 
 ## Build
 

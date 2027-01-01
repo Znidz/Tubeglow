@@ -50,7 +50,7 @@ public class FacetRow extends LinearLayout {
         setOrientation(VERTICAL);
         setFocusable(true);
         setClickable(true);
-        if (BuildConfig.TOUCHSCREEN) setMinimumHeight(dp(48));
+        if (Touch.on(context)) setMinimumHeight(dp(48));
         setBackgroundResource(R.drawable.bg_facet_row);
         int h = dp(12), v = dp(9);
         setPadding(h, v, h, v);
@@ -100,7 +100,7 @@ public class FacetRow extends LinearLayout {
             });
             LayoutParams lp = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             if (i > 0) lp.leftMargin = gap;
-            if (BuildConfig.TOUCHSCREEN) chip.setMinimumHeight(dp(40));
+            if (Touch.on(getContext())) chip.setMinimumHeight(dp(40));
             chip.setGravity(Gravity.CENTER_VERTICAL);
             chipStrip.addView(chip, lp);
             chips.add(chip);

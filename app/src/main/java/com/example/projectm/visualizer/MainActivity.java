@@ -295,7 +295,7 @@ public class MainActivity extends Activity {
         applyFrameRateCap(prefs.getInt(PREF_FRAME_RATE_CAP, profile.defaultFrameRateCap()));
 
         initMenus();
-        if (BuildConfig.TOUCHSCREEN) initTouchControls();
+        if (Touch.on(this)) initTouchControls();
 
         audioThread = new HandlerThread("AudioCapture", android.os.Process.THREAD_PRIORITY_AUDIO);
         audioThread.start();
@@ -772,8 +772,8 @@ public class MainActivity extends Activity {
             if (cancelled[0]) return true;
             detector.onTouchEvent(event);
             if (event.getActionMasked() == MotionEvent.ACTION_UP && menu == Menu.NONE) {
-                if (swipeDirection[0] > 0) ProjectMJNI.randomPreset(true);
-                else if (swipeDirection[0] < 0) ProjectMJNI.previousPreset(true);
+                if (swipeDirection[0] < 0) ProjectMJNI.randomPreset(true);  // to the left is on, as on the web
+                else if (swipeDirection[0] > 0) ProjectMJNI.previousPreset(true);
                 swipeDirection[0] = 0;
             }
             if (event.getActionMasked() == MotionEvent.ACTION_CANCEL) swipeDirection[0] = 0;
@@ -798,7 +798,7 @@ public class MainActivity extends Activity {
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent event) {
-        if (BuildConfig.TOUCHSCREEN && menu != Menu.NONE) {
+        if (menu != Menu.NONE) {
             handler.removeCallbacks(hideMenu);
             if (event.getActionMasked() == MotionEvent.ACTION_UP
                     || event.getActionMasked() == MotionEvent.ACTION_CANCEL) {
@@ -869,7 +869,7 @@ public class MainActivity extends Activity {
             fade(mainMenu, false);
             slide(panel(target), true);
             if (target == Menu.ADVANCED) {
-                if (!BuildConfig.TOUCHSCREEN) fade(diagnosticsPanel, true);
+                if (!Touch.on(this)) fade(diagnosticsPanel, true);
                 findViewById(R.id.row_resolution).requestFocus();
             } else if (target == Menu.MOOD) {
                 (moodCollectionRow.getVisibility() == View.VISIBLE ? moodCollectionRow
