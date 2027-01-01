@@ -1,4 +1,5 @@
 # Builds Tubeglow, runs its tests and tries it on an emulated television.
+# On main, a version in app/build.gradle that is not out yet is then PUBLISHED (tools/release.sh).
 name: Build
 on:
   workflow_dispatch:
@@ -16,6 +17,7 @@ jobs:
   apk:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    outputs: { signed: "${{ steps.sign.outputs.signed }}" }
     steps:
       - uses: actions/checkout@v4
         with: { submodules: recursive }
@@ -32,6 +34,12 @@ jobs:
         run: |
           ./gradlew :app:assembleRelease --no-daemon --stacktrace
           mkdir -p dist && cp app/build/outputs/apk/release/app-release.apk dist/Tubeglow.apk && ls -l dist
+      - name: Sign with the repository's key
+        id: sign
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+        run: bash tools/sign.sh dist/Tubeglow.apk
       - uses: actions/upload-artifact@v4
         with: { name: Tubeglow, path: dist/Tubeglow.apk, if-no-files-found: error }
   tv:
@@ -47,13 +55,18 @@ jobs:
         run: |
           echo "sdk.dir=${ANDROID_HOME}" > local.properties
           yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --install "cmake;3.22.1" "ndk;27.3.13750724" "platforms;android-34" > /dev/null
-          ./gradlew :app:assembleRelease -PtubeglowAbis=x86 --no-daemon --stacktrace
+          # the app, a newer one with the same key and one with another key, to try Update in the menu with
+          build() { ./gradlew :app:assembleRelease -PtubeglowAbis=x86 -PtubeglowReleases=http://127.0.0.1:8099/releases --stacktrace; }
+          mkdir -p ~/apk; A=app/build/outputs/apk/release/app-release.apk
+          build; cp $A ~/apk/app-release.apk
+          PROJECTM_RELEASE_VERSION=9.9.9 PROJECTM_RELEASE_VERSION_CODE=99999 build; cp $A ~/apk/good.apk
+          keytool -genkeypair -keystore ~/apk/other.keystore -storepass another -keypass another -alias other -keyalg RSA -validity 9999 -dname CN=Other
+          "$(ls -d "$ANDROID_HOME"/build-tools/*/ | tail -1)apksigner" sign --ks ~/apk/other.keystore --ks-pass pass:another --out ~/apk/foreign.apk ~/apk/good.apk
+          ./gradlew --stop
       - name: Make room for the emulator
         run: |
-          mkdir -p ~/apk && mv app/build/outputs/apk/release/app-release.apk ~/apk/
           rm -rf app/build core/build core/.cxx .git/modules
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift "${ANDROID_HOME}/ndk"
-          mkdir -p app/build/outputs/apk/release && mv ~/apk/app-release.apk app/build/outputs/apk/release/
           df -h / ~
       - name: Let the emulator use the hardware
         run: |
@@ -73,7 +86,8 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: Tubeglow }
-      - env: { GH_TOKEN: '${{ github.token }}' }
-        run: gh release create "test-${{ github.run_number }}" Tubeglow.apk -R "${{ github.repository }}" --target "${{ github.sha }}" --prerelease --title "Tubeglow test ${{ github.run_number }}" --notes "Test build for Android TV. Uninstall an earlier test build first."
+      - env: { GH_TOKEN: '${{ github.token }}', SIGNED: '${{ needs.apk.outputs.signed }}' }
+        run: bash tools/release.sh

@@ -51,15 +51,15 @@ public class FacetRow extends LinearLayout {
         setFocusable(true);
         setClickable(true);
         if (BuildConfig.TOUCHSCREEN) setMinimumHeight(dp(48));
-        setBackgroundResource(R.drawable.bg_option_row);
+        setBackgroundResource(R.drawable.bg_facet_row);
         int h = dp(12), v = dp(9);
         setPadding(h, v, h, v);
         // Chips are touch targets only; D-pad focus stays on the row.
         setDescendantFocusability(FOCUS_BLOCK_DESCENDANTS);
 
-        title = new TextView(context);
+        title = new TapeText(context);
         title.setTextColor(getResources().getColor(R.color.text_secondary));
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         title.setSingleLine(true);
         addView(title, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
@@ -89,8 +89,8 @@ public class FacetRow extends LinearLayout {
         int gap = getResources().getDimensionPixelSize(R.dimen.facet_chip_gap);
         for (int i = 0; i < options.size(); i++) {
             final int index = i;
-            TextView chip = new TextView(getContext());
-            chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            TextView chip = new TapeText(getContext());
+            chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
             chip.setSingleLine(true);
             chip.setFocusable(false);
             chip.setOnClickListener(c -> {
@@ -189,7 +189,6 @@ public class FacetRow extends LinearLayout {
             int flags = chip.getPaintFlags();
             boolean underline = focused && i == cursor;
             chip.setPaintFlags(underline ? flags | Paint.UNDERLINE_TEXT_FLAG : flags & ~Paint.UNDERLINE_TEXT_FLAG);
-            chip.setTypeface(null, isSelected ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
         }
         setContentDescription(FacetCursor.rowDescription(title.getText().toString(), cursorDescription, enabled));
         if (focused && cursor >= 0 && cursor < chips.size()) {

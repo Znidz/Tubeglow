@@ -75,6 +75,7 @@ public class MainActivity extends Activity {
     private static final String PREF_TRACK_ACCESS_EXPLAINED = "track_access_explained";
     private static final String PREF_TRACK_INFO = "track_info";
     private static final String PREF_TRACK_SECONDS = "track_seconds";  // 0 = always
+    private static final String PREF_CLOCK = "clock";
     private static final String PREF_TRACK_PILL = "track_pill";
     private boolean trackAccessPromptShown;
     private AlertDialog trackAccessDialog;
@@ -180,6 +181,8 @@ public class MainActivity extends Activity {
     private Updater updater;
     private OfficialCollection officialCollection;
     private OptionRow installRow;
+    private OptionRow updateRow;
+    private TextView clock;
     private boolean updateAnnounced;  // the pill announces a ready update once per launch
     private final Updater.Listener updateListener = this::onUpdateReady;
     private Menu menu = Menu.NONE;
@@ -486,9 +489,9 @@ public class MainActivity extends Activity {
             renderMood();
         });
 
+        this.<TextView>findViewById(R.id.app_version).setText(getString(R.string.app_name) + " " + appVersion());
         TextView versionInfo = findViewById(R.id.version_info);
-        versionInfo.setText(getString(R.string.engine_version_info,
-                appVersion(), ProjectMJNI.getVersion()));
+        versionInfo.setText(getString(R.string.engine_version_info, ProjectMJNI.getVersion()));
 
         findViewById(R.id.prev_preset_button).setOnClickListener(v -> ProjectMJNI.previousPreset(true));
         findViewById(R.id.random_preset_button).setOnClickListener(v -> ProjectMJNI.randomPreset(true));
@@ -556,6 +559,19 @@ public class MainActivity extends Activity {
 
         OptionRow advanced = findViewById(R.id.row_advanced);
         advanced.setupAction("Advanced", "›", () -> showMenu(Menu.ADVANCED));
+
+        clock = findViewById(R.id.clock);
+        OptionRow clockRow = findViewById(R.id.row_clock);
+        clockRow.setup("Clock", new String[]{"Off", "On"}, prefs.getBoolean(PREF_CLOCK, false) ? 1 : 0, true, index -> {
+            prefs.edit().putBoolean(PREF_CLOCK, index == 1).apply();
+        });
+
+        updateRow = findViewById(R.id.row_update);
+        updateRow.setupAction("Update", Update.says(), () -> {
+            Update.press(this);
+            updateRow.setActionValue(Update.says());
+        });
+        if (BuildConfig.FDROID) updateRow.setVisibility(View.GONE);
 
         // Track display panel
         trackInfoRow = findViewById(R.id.row_track_info);
@@ -1227,10 +1243,24 @@ public class MainActivity extends Activity {
         }, "CrashReportRead").start();
     }
 
+    /** The time as the TV is set to show it: 24 hours, or am and pm. */
+    private void refreshClock() {
+        boolean on = menu == Menu.NONE && prefs.getBoolean(PREF_CLOCK, false);
+        if (on) {
+            setText(clock, android.text.format.DateFormat.getTimeFormat(this).format(new java.util.Date()));
+            // A few pixels elsewhere every minute, so that it does not wear a mark into the screen.
+            long minute = System.currentTimeMillis() / 60000;
+            clock.setTranslationX(-dp((int) (minute % 5) * 2));
+            clock.setTranslationY(-dp((int) (minute / 5 % 4) * 2));
+        }
+        clock.setVisibility(on ? View.VISIBLE : View.GONE);
+    }
+
     private void refreshStatus() {
         CustomPresetPack.retryPendingCleanups(directory -> ProjectMJNI.isCustomPresetPackInUse(directory.getAbsolutePath())
                 || ProjectMJNI.isOfficialPresetPackInUse(directory.getAbsolutePath()));
         refreshMusicCategory();
+        refreshClock();
         int change = ProjectMJNI.getPresetChangeCounter();
         if (change != lastPresetChange) {
             lastPresetChange = change;
@@ -1246,6 +1276,11 @@ public class MainActivity extends Activity {
         int skipped = ProjectMJNI.getSkippedCount();
         String mode = quality.isAuto() ? "auto" : quality.isNative() ? "native" : "fixed";
         if (menu == Menu.MAIN) {
+            updateRow.setActionValue(Update.says());
+            if (Update.isBusy()) {  // the menu stays to show how far it is
+                handler.removeCallbacks(hideMenu);
+                handler.postDelayed(hideMenu, MENU_AUTO_HIDE_MS);
+            }
             setText(presetMeta, numberFormat.format(ProjectMJNI.getPresetCount()) + " presets in rotation"
                     + (skipped > 0 ? "  ·  " + numberFormat.format(skipped) + " skipped" : ""));
             setText(statusLine, String.format(Locale.US, "%5.1f fps  ·  %s %s",

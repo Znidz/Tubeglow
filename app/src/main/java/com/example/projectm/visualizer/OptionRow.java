@@ -6,7 +6,6 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.widget.LinearLayout;
-import android.widget.TextView;
 
 /**
  * TV-style settings row: label on the left, value on the right.
@@ -16,8 +15,8 @@ import android.widget.TextView;
 public class OptionRow extends LinearLayout {
     public interface Listener { void onChanged(int index); }
 
-    private final TextView label;
-    private final TextView value;
+    private final TapeText label;
+    private final TapeText value;
     private String[] options = new String[0];
     private int index;
     private boolean wrap;
@@ -33,18 +32,18 @@ public class OptionRow extends LinearLayout {
         setClickable(true);
         if (BuildConfig.TOUCHSCREEN) setMinimumHeight(dp(48));
         setBackgroundResource(R.drawable.bg_option_row);
-        int h = dp(12), v = dp(9);
+        int h = dp(12), v = dp(5);
         setPadding(h, v, h, v);
 
-        label = new TextView(context);
+        label = new TapeText(context);
         label.setTextColor(getResources().getColor(R.color.text_secondary));
-        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         label.setSingleLine(true);
         addView(label, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
 
-        value = new TextView(context);
+        value = new TapeText(context);
         value.setTextColor(getResources().getColor(R.color.text_primary));
-        value.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        value.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         value.setSingleLine(true);
         value.setGravity(Gravity.END);
         addView(value, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
@@ -118,9 +117,13 @@ public class OptionRow extends LinearLayout {
 
     private void render() {
         boolean focused = isFocused();
-        label.setTextColor(getResources().getColor(focused ? R.color.text_primary : R.color.text_secondary));
+        // The chosen row is a light bar with dark letters, as on a video recorder.
+        int color = getResources().getColor(focused ? R.color.text_on_bar : R.color.text_primary);
+        for (TapeText text : new TapeText[]{label, value}) {
+            text.setTextColor(color);
+            text.setPlain(focused);
+        }
         if (action != null) {
-            value.setTextColor(getResources().getColor(focused ? R.color.accent : R.color.text_secondary));
             value.setText(actionValue);
             return;
         }
@@ -131,7 +134,6 @@ public class OptionRow extends LinearLayout {
             boolean canRight = wrap || index < options.length - 1;
             text = (canLeft ? "‹  " : "    ") + text + (canRight ? "  ›" : "    ");
         }
-        value.setTextColor(getResources().getColor(focused ? R.color.accent : R.color.text_primary));
         value.setText(text);
     }
 

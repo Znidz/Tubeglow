@@ -7,8 +7,8 @@
     <!-- Diagnostics sit left of the advanced panel: safe_horizontal + panel_width + 12dp gap -->
     <dimen name="diagnostics_width">420dp</dimen>
     <dimen name="diagnostics_margin_end">400dp</dimen>
-    <dimen name="panel_radius">16dp</dimen>
-    <dimen name="row_radius">8dp</dimen>
+    <dimen name="panel_radius">0dp</dimen>
+    <dimen name="row_radius">0dp</dimen>
     <!-- Track corner, as in Milkbeat -->
     <dimen name="track_cover">96dp</dimen>
     <dimen name="track_cover_gap">20dp</dimen>
