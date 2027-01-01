@@ -16,6 +16,7 @@ sleep 25; snap 1-start
 adb shell wm size; adb shell dumpsys window | grep -m1 mCurrentFocus
 tap() { adb shell input tap "$1" "$2"; sleep 2; }
 S=$(adb exec-out screencap -p | python3 -c 'import sys,struct; b=sys.stdin.buffer.read(24); print(*struct.unpack(">II", b[16:24]))'); W=${S% *}; H=${S#* }; echo "picture $W x $H"
+key BACK; sleep 1  # closes the question about track titles
 tap $((W/2)) $((H/2)); snap 2-touch; tap $((W/2)) $((H/2)); snap 3-touch
 key KEYCODE_MENU; sleep 2; snap 4-menu
 key BACK; sleep 2; snap 5-back; adb shell dumpsys window | grep -m1 mCurrentFocus | grep -q $P || { echo "BACK LEFT THE APP WITH THE MENU OPEN"; BAD=1; }
