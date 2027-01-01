@@ -6,7 +6,7 @@ adb() { timeout -k 5 "${T:-60}" "$ADB" "$@"; }
 mkdir -p shots
 snap() { adb exec-out screencap -p > "shots/$1.png"; }
 key() { for k in "$@"; do adb shell input keyevent "$k"; sleep 1; done; }
-T=300 adb install app/build/outputs/apk/release/app-release.apk || exit 1
+T=300 adb install "${APK:-app/build/outputs/apk/release/app-release.apk}" || exit 1
 adb shell pm grant $P android.permission.RECORD_AUDIO
 adb shell settings put secure immersive_mode_confirmations confirmed
 sleep 40  # a television takes its time to show its own home screen

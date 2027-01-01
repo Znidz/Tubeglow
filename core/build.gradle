@@ -7,7 +7,7 @@ if (renderingPolicy != 'native') {
 }
 
 def distribution = providers.gradleProperty('projectmDistribution').getOrElse('github')
-if (!(distribution in ['github', 'fdroid'])) throw new GradleException('projectmDistribution must be github or fdroid')
+if (!(distribution in ['github', 'fdroid', 'play'])) throw new GradleException('projectmDistribution must be github, fdroid or play')
 apply plugin: 'com.android.library'
 def generatedDistribution = layout.buildDirectory.dir('generated/preset-distribution')
 def starterTask
@@ -49,6 +49,7 @@ android {
         externalNativeBuild {
             cmake {
                 arguments "-DPROJECTMTV_RENDERING_POLICY=${renderingPolicy}"
+                if (distribution == 'play') arguments "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON"  // 16 KB pages
                 cppFlags "-std=c++17"
             }
         }

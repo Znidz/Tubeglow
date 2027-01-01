@@ -6,13 +6,16 @@ def baseVersionCommit = "8b70620339018cfaf5ac05acdb4ea8104dc2eb59"
 
 // Keep the default TV tasks and artifact paths stable for F-Droid and device tooling.
 def touchscreen = providers.gradleProperty("androidTouchscreen").map { it.toBoolean() }.getOrElse(false)
-def appLabel = touchscreen ? "Tubeglow Phone" : "Tubeglow"
 def distribution = providers.gradleProperty('projectmDistribution').getOrElse('github')
-if (!(distribution in ['github', 'fdroid'])) {
-    throw new GradleException('projectmDistribution must be github or fdroid')
+def appLabel = touchscreen && distribution != 'play' ? "Tubeglow Phone" : "Tubeglow"
+if (!(distribution in ['github', 'fdroid', 'play'])) {
+    throw new GradleException('projectmDistribution must be github, fdroid or play')
 }
 def fdroid = distribution == 'fdroid'
 def fdroidFlavor = touchscreen ? 'fdroidAndroid' : 'fdroidTv'
+// Google Play: one app, with an app bundle for phones and another for televisions.
+def play = distribution == 'play'
+def playFlavor = touchscreen ? 'playAndroid' : 'playTv'
 def overrideValue = { String property, String environment, String fallback ->
     def configured = providers.gradleProperty(property).orNull
     def supplied = System.getenv(environment)
@@ -37,7 +40,7 @@ apply plugin: 'com.android.application'
 android {
     // Java package of the code; the installed app ID (applicationId below) is separate since 1.9.7.
     namespace "com.example.projectm.visualizer"
-    compileSdkVersion 34
+    compileSdkVersion play && touchscreen ? 36 : 34
     // Pinned so local and CI builds use the same toolchain (preinstalled on GitHub's Ubuntu runners);
     // the app strips the engine's native library with it.
     ndkVersion "27.3.13750724"
@@ -50,9 +53,10 @@ android {
                                 appTheme: touchscreen ? "@style/Theme.Touchscreen" : "@style/Theme.Leanback"]
         resValue "string", "app_name", appLabel
         minSdkVersion 21
-        targetSdkVersion 34
+        targetSdkVersion play && touchscreen ? 36 : 34  // what Google Play asks of new phone and TV apps
         testInstrumentationRunner "com.example.projectm.visualizer.MusicCategoryInstrumentation"
-        versionCode = releaseCode.toInteger()
+        // Both Google Play bundles belong to one app, so their codes must differ: even for phones, odd for televisions.
+        versionCode = play ? releaseCode.toInteger() * 2 + (touchscreen ? 0 : 1) : releaseCode.toInteger()
         versionName = releaseVersion + (System.getenv("VERSION_SUFFIX") ?: "")
     }
     signingConfigs {
@@ -107,6 +111,16 @@ android {
             }
         }
         sourceSets.getByName(fdroidFlavor).manifest.srcFile 'src/fdroid/AndroidManifest.xml'
+    }
+    if (play) {
+        flavorDimensions 'distribution'
+        productFlavors {
+            create(playFlavor) {
+                dimension 'distribution'
+                applicationId 'com.znidz.tubeglow'
+            }
+        }
+        sourceSets.getByName(playFlavor).manifest.srcFile touchscreen ? 'src/playTouch/AndroidManifest.xml' : 'src/play/AndroidManifest.xml'
     }
     sourceSets.main.java.srcDir "src/${distribution}/java"
     sourceSets.test.java.srcDir fdroid ? 'src/testFdroid/java' : 'src/testGithub/java'

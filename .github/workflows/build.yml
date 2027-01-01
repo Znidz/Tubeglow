@@ -66,6 +66,61 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: tv, path: shots }
+  # The Google Play version: one app, with an app bundle for phones and one for televisions, each tried on an emulator.
+  play:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { kind: tv, touch: false, flavor: playTv, task: PlayTv, api: 34, target: android-tv, arch: x86, profile: tv_1080p, try: try-tv.sh }
+          - { kind: phone, touch: true, flavor: playAndroid, task: PlayAndroid, api: 36, target: google_apis, arch: x86_64, profile: pixel_6, try: try-phone.sh }
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: recursive }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Android SDK
+        run: |
+          echo "sdk.dir=${ANDROID_HOME}" > local.properties
+          yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --install "cmake;3.22.1" "ndk;27.3.13750724" "platforms;android-34" "platforms;android-36" > /dev/null
+      - name: Signing key (from the repository's secrets, if they are set)
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          KS_ALIAS: ${{ secrets.ANDROID_KEYSTORE_ALIAS }}
+        run: |
+          [ -n "$KS" ] || { echo "::warning::No signing secrets: Google Play will not accept this bundle."; exit 0; }
+          printf %s "$KS" | base64 -d > "$RUNNER_TEMP/upload.keystore"
+          { echo "SIGNING_KEYSTORE_PATH=$RUNNER_TEMP/upload.keystore"; echo "SIGNING_STORE_PASSWORD=$KS_PASS"; echo "SIGNING_KEY_PASSWORD=$KS_PASS"; echo "SIGNING_KEY_ALIAS=$KS_ALIAS"; } >> "$GITHUB_ENV"
+      - name: App bundle
+        run: |
+          ./gradlew :app:bundle${{ matrix.task }}Release -PprojectmDistribution=play -PandroidTouchscreen=${{ matrix.touch }} --no-daemon --stacktrace
+          mkdir -p dist && cp app/build/outputs/bundle/${{ matrix.flavor }}Release/*.aab dist/Tubeglow-Play-${{ matrix.kind }}.aab && ls -l dist
+          mkdir -p /tmp/aab && unzip -q -o dist/*.aab 'base/lib/arm64-v8a/*' -d /tmp/aab
+          for f in /tmp/aab/base/lib/arm64-v8a/*; do a=$(readelf -lW "$f" | awk '$1 == "LOAD" { print $NF }' | sort -u | tr '\n' ' '); echo "$(basename "$f") $a"; [ "$a" = "0x4000 " ] || { echo "::error::$f is not ready for 16 KB pages"; exit 1; }; done
+      - uses: actions/upload-artifact@v4
+        with: { name: "Tubeglow-Play-${{ matrix.kind }}", path: dist, if-no-files-found: error }
+      - name: The same for the emulator
+        run: |
+          ./gradlew :app:assemble${{ matrix.task }}Release -PprojectmDistribution=play -PandroidTouchscreen=${{ matrix.touch }} -PtubeglowAbis=${{ matrix.arch }} --no-daemon --stacktrace
+          cp app/build/outputs/apk/${{ matrix.flavor }}/release/*.apk ~/tubeglow.apk
+          "$(ls -d "$ANDROID_HOME"/build-tools/3* | sort -V | tail -1)/aapt2" dump badging ~/tubeglow.apk | grep -E "^package|targetSdk|uses-permission|leanback|touchscreen"
+          rm -rf app/build core/build core/.cxx .git/modules
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift "${ANDROID_HOME}/ndk"
+      - name: Let the emulator use the hardware
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - name: Try it
+        timeout-minutes: 25
+        uses: reactivecircus/android-emulator-runner@v2
+        with: { api-level: "${{ matrix.api }}", target: "${{ matrix.target }}", arch: "${{ matrix.arch }}", profile: "${{ matrix.profile }}", disk-size: 4G, script: "APK=$HOME/tubeglow.apk bash tools/${{ matrix.try }}" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "play-${{ matrix.kind }}", path: shots }
   release:
     needs: [ apk, tv ]
     if: github.ref == 'refs/heads/main'

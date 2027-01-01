@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Google Play installs the updates, so nothing here hands an APK to Android's installer. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <provider android:name="com.example.projectm.visualizer.UpdateFileProvider" tools:node="remove" />
+    </application>
+</manifest>
