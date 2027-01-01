@@ -94,6 +94,8 @@ jobs:
         run: |
           [ -n "$KS" ] || { echo "::warning::No signing secrets: Google Play will not accept this bundle."; exit 0; }
           printf %s "$KS" | base64 -d > "$RUNNER_TEMP/upload.keystore"
+          [ -n "$KS_ALIAS" ] || KS_ALIAS=$(keytool -list -keystore "$RUNNER_TEMP/upload.keystore" -storepass:env KS_PASS 2> /dev/null | sed -n 's/^\([^,]*\),.*PrivateKeyEntry.*/\1/p' | head -1)
+          [ -n "$KS_ALIAS" ] || { echo "::error::The signing key does not open with ANDROID_KEYSTORE_PASS"; exit 1; }
           { echo "SIGNING_KEYSTORE_PATH=$RUNNER_TEMP/upload.keystore"; echo "SIGNING_STORE_PASSWORD=$KS_PASS"; echo "SIGNING_KEY_PASSWORD=$KS_PASS"; echo "SIGNING_KEY_ALIAS=$KS_ALIAS"; } >> "$GITHUB_ENV"
       - name: App bundle
         run: |
