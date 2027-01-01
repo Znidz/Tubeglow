@@ -31,6 +31,6 @@ LGPL 2.1, like ProjectM TV and projectM: see [LICENSE](LICENSE). The visuals and
 
 ## In a browser
 
-https://tubeglow.stdenys.workers.dev is the same engine as a web page, with about 150 of the visuals. It plays music files, a demo tune, the microphone or the sound of another tab.
+https://tubeglow.stdenys.workers.dev is the same engine as a web page, with about 150 of the visuals. It plays music files, a demo tune, the microphone or the computer's own sound (Chrome or Edge).
 
 `web/public/` is the site. Cloudflare deploys it from `main` (`web/wrangler.jsonc`). `web/build.sh` builds the engine, and `web/make-source.sh` the source code that the site offers for download: run it after changing either.

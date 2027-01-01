@@ -45,12 +45,12 @@ h1{font-size:clamp(34px,7vw,48px);line-height:1.05;margin:0 0 8px;font-weight:70
   <div id="sources">
     <button class="main" id="play-tune">Play the demo tune</button>
     <label class="file">Play my own music<input type="file" id="files" accept="audio/*,video/*" multiple></label>
-    <button id="use-tab" hidden>Use the sound of another tab</button>
+    <button id="use-tab" hidden>Use sound from this computer</button>
     <button id="use-mic" hidden>Listen with the microphone</button>
     <button id="no-sound">Just watch</button>
     <button id="keep" hidden>Keep what's playing</button>
   </div>
-  <p class="small">Some visuals flash. Don't use this if flashing lights can affect you. Music files stay on your device.</p>
+  <p class="small"><span id="tab-hint">For Spotify and other apps, use sound from this computer: pick Entire screen and turn on “Also share system audio”. Your screen isn't shown or sent anywhere.<br><br></span>Some visuals flash. Don't use this if flashing lights can affect you. Music files stay on your device.</p>
 </div></div>
 
 <style>
@@ -188,13 +188,15 @@ async function listen(kind) {
   try {
     const stream = kind === 'mic'
       ? await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } })
-      : await navigator.mediaDevices.getDisplayMedia({ video: true, audio: { suppressLocalAudioPlayback: false } });
-    if (!stream.getAudioTracks().length) { stream.getTracks().forEach(t => t.stop()); return home('That tab was shared without its sound. Tick the box for tab audio.'); }
+      : await navigator.mediaDevices.getDisplayMedia({  // the picture isn't used, so it is asked for tiny and slow
+          video: { displaySurface: 'monitor', width: { max: 320 }, frameRate: { max: 1 } },
+          audio: { suppressLocalAudioPlayback: false, echoCancellation: false, noiseSuppression: false, autoGainControl: false }, systemAudio: 'include' });
+    if (!stream.getAudioTracks().length) { stream.getTracks().forEach(t => t.stop()); return home('That was shared without its sound. Try again, and turn on the audio switch before you press Share.'); }
     audio(); silence();
     media = stream; node = ctx.createMediaStreamSource(stream); node.connect(taps.input);
     stream.getAudioTracks()[0].onended = () => home('The sound stopped.');
-    begin(kind === 'mic' ? 'Microphone' : 'Sound of another tab', false);
-  } catch (e) { home(kind === 'mic' ? "The microphone isn't available here." : 'No tab was shared.'); }
+    begin(kind === 'mic' ? 'Microphone' : 'Sound from this computer', false);
+  } catch (e) { home(kind === 'mic' ? "The microphone isn't available here." : 'Nothing was shared.'); }
 }
 function feed(now, dt) {
   const n = Math.min(1024, Math.max(64, Math.round((ctx ? ctx.sampleRate : 44100) * dt)));
@@ -289,6 +291,7 @@ for (const o of OPTIONS) $('set-' + o.id).onchange = e => {
 const allowed = what => { try { const p = document.permissionsPolicy || document.featurePolicy; return p ? p.allowsFeature(what) : window === top; } catch (e) { return false; } };
 $('use-mic').hidden = !(navigator.mediaDevices?.getUserMedia && allowed('microphone'));
 $('use-tab').hidden = !(navigator.mediaDevices?.getDisplayMedia && allowed('display-capture') && !/Mobi|Android/.test(navigator.userAgent));
+$('tab-hint').hidden = $('use-tab').hidden || !/Windows/.test(navigator.userAgent);
 $('play-tune').onclick = playTune;
 $('files').onchange = e => { playlist = [...e.target.files]; if (playlist.length) playFile(0); e.target.value = ''; };
 $('use-tab').onclick = () => listen('tab');
