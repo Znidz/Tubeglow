@@ -29,6 +29,16 @@ if (distribution == 'fdroid') {
     }
 }
 
+def playAssets = layout.buildDirectory.dir('generated/play-assets')
+if (distribution == 'play') {
+    // Google Play: without the visuals that have a swear word in their name
+    starterTask = tasks.register('generatePlayPresets', Exec) {
+        inputs.files(rootProject.fileTree('core/src/main/assets'), rootProject.file('tools/play-presets.py'))
+        outputs.dir(playAssets)
+        commandLine 'python3', rootProject.file('tools/play-presets.py'), playAssets.get().asFile
+    }
+}
+
 android {
     namespace = "nl.neerdael.projectm.core"
     // Compile the pinned crash reporter into the published AAR; no prebuilt dependency.
@@ -41,6 +51,7 @@ android {
     if (distribution == 'fdroid') {
         sourceSets.main.assets.setSrcDirs([generatedDistribution.get().dir('starter-assets').asFile])
     }
+    if (distribution == 'play') sourceSets.main.assets.setSrcDirs([playAssets.get().asFile])
     defaultConfig {
         minSdk = 21
         consumerProguardFiles "consumer-rules.pro"
