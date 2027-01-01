@@ -60,6 +60,7 @@
     <!-- Clock: small, in the corner, as in Android TV's screensaver; away while a menu is open -->
     <com.example.projectm.visualizer.TapeText
         android:id="@+id/clock"
+        android:alpha="0.85"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|end"

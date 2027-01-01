@@ -19,7 +19,7 @@ key DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN; snap 3-row; key DPAD_CENT
 key DPAD_RIGHT DPAD_DOWN DPAD_RIGHT; sleep 2; snap 5-stronger
 key DPAD_LEFT DPAD_LEFT DPAD_LEFT DPAD_UP DPAD_LEFT DPAD_LEFT DPAD_LEFT DPAD_DOWN DPAD_DOWN DPAD_LEFT DPAD_LEFT; sleep 4; snap 6-off
 key DPAD_RIGHT DPAD_RIGHT; sleep 4; snap 7-tube
-key BACK DPAD_DOWN DPAD_CENTER; sleep 1; snap 8-clock; key DPAD_DOWN DPAD_CENTER; sleep 2; snap 8-more
+key BACK DPAD_DOWN DPAD_CENTER; sleep 1; key DPAD_CENTER; snap 8-clock; key DPAD_DOWN DPAD_CENTER; sleep 2; snap 8-more
 key DPAD_RIGHT DPAD_RIGHT; sleep 5; snap 9-larger
 key BACK BACK; sleep 1; for i in a b c; do key DPAD_RIGHT; sleep 6; snap "next-$i"; done
 key HOME; sleep 3; adb shell am start -W -n $P/$A > /dev/null; sleep 8; snap z-back

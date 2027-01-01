@@ -562,8 +562,8 @@ public class MainActivity extends Activity {
 
         clock = findViewById(R.id.clock);
         OptionRow clockRow = findViewById(R.id.row_clock);
-        clockRow.setup("Clock", new String[]{"Off", "On"}, prefs.getBoolean(PREF_CLOCK, false) ? 1 : 0, true, index -> {
-            prefs.edit().putBoolean(PREF_CLOCK, index == 1).apply();
+        clockRow.setup("Clock", new String[]{"Off", "Time", "With date"}, prefs.getInt(PREF_CLOCK, 0), true, index -> {
+            prefs.edit().putInt(PREF_CLOCK, index).apply();
         });
 
         updateRow = findViewById(R.id.row_update);
@@ -1243,11 +1243,13 @@ public class MainActivity extends Activity {
         }, "CrashReportRead").start();
     }
 
-    /** The time as the TV is set to show it: 24 hours, or am and pm. */
+    /** The time, or the day too, as Living Grid shows it: "14:42" or "FRI 1 JAN  14:42". */
     private void refreshClock() {
-        boolean on = menu == Menu.NONE && prefs.getBoolean(PREF_CLOCK, false);
+        int shows = prefs.getInt(PREF_CLOCK, 0);
+        boolean on = menu == Menu.NONE && shows != 0;
         if (on) {
-            setText(clock, android.text.format.DateFormat.getTimeFormat(this).format(new java.util.Date()));
+            setText(clock, new java.text.SimpleDateFormat(shows == 2 ? "EEE d MMM  HH:mm" : "HH:mm", Locale.UK)
+                    .format(new java.util.Date()));
             // A few pixels elsewhere every minute, so that it does not wear a mark into the screen.
             long minute = System.currentTimeMillis() / 60000;
             clock.setTranslationX(-dp((int) (minute % 5) * 2));
