@@ -85,7 +85,7 @@ a{color:var(--sky)}
   <div class="row"><span>Speed</span><span id="fps">–</span></div>
   <div class="row"><span>Music</span><button id="music">Change</button></div>
   <div class="row"><span>Kiosk mode</span><button id="kiosk">Start</button></div>
-  <p>Kiosk mode is for a screen left running: full screen, kept awake, no controls. Swipes still change the visual. To leave it, hold the top left corner for 3 seconds, or hold the K key. Add <b>?kiosk</b> to the address to start this way.</p>
+  <p>Kiosk mode is for a screen left running: full screen, kept awake, no controls. Swipes still change the visual. To leave it, hold the top left corner for 3 seconds, or hold the Esc key. It comes back after a restart, and <b>?kiosk</b> in the address starts it too.</p>
   <p>Keys: left and right change the visual, S opens settings, F is full screen.</p>
   <p>Built on <a href="https://github.com/projectM-visualizer/projectm">projectM</a> and <a href="https://github.com/johnneerdael/projectm-tv">ProjectM TV</a> (LGPL 2.1). The visuals are by the MilkDrop community, chosen from the Cream of the Crop collection. Not made or supported by those projects.<span id="source" hidden> <a href="tubeglow-source.tar.gz">Download this site's source code</a> (changed December 2026).</span></p>
 </section>
@@ -292,7 +292,7 @@ function full() {
   if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {});
 }
 
-// ---- Kiosk mode: full screen, awake and without controls, until somebody holds the top left corner (or K) for 3 seconds ----
+// ---- Kiosk mode: full screen, awake and without controls, until somebody holds the top left corner (or Esc) for 3 seconds ----
 const CORNER = 100;  // pixels; the same way out as in Living Grid
 let kiosk = false, lock = null, noteTimer = 0, holdTimer = 0, hintTimer = 0;
 function note(text, ms) {
@@ -309,7 +309,7 @@ async function stayAwake() {  // the browser takes this back whenever the page i
 }
 function fill() { if (kiosk && !document.fullscreenElement) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {}); }
 function setKiosk(on) {
-  kiosk = on; letGo();
+  kiosk = on; letGo(); try { on ? localStorage.setItem('tubeglow-kiosk', '1') : localStorage.removeItem('tubeglow-kiosk'); } catch (e) {}
   if (on) {
     $('start').hidden = $('panel').hidden = true; $('bar').hidden = true; $('settings').setAttribute('aria-expanded', false);
     clearTimeout(sleep); document.activeElement?.blur(); document.body.style.cursor = 'none';
@@ -332,7 +332,7 @@ function letGo() {
 $('kiosk').onclick = () => setKiosk(true);
 document.addEventListener('visibilitychange', stayAwake);
 addEventListener('blur', letGo);
-addEventListener('keyup', e => { if (e.key.toLowerCase() === 'k') letGo(); });
+addEventListener('keyup', e => { if (e.key === 'Escape') letGo(); });
 // A long press on a touchscreen opens the same menu as a right click. Links keep theirs.
 addEventListener('contextmenu', e => { if (!e.target.closest?.('a')) e.preventDefault(); });
 
@@ -366,7 +366,7 @@ addEventListener('pointermove', wake);
 addEventListener('keydown', e => {
   if (!$('start').hidden || e.target.tagName === 'SELECT' || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase();
-  if (kiosk && k === 'k') return hold();
+  if (kiosk && k === 'escape') return hold();  // in full screen the browser takes the first one, and the repeats get here
   if (kiosk && !k.startsWith('arrow')) return;
   if (k === 'arrowright') show(1); else if (k === 'arrowleft') show(-1); else if (k === 's') settings(); else if (k === 'f') full(); else if (k === 'escape' && !$('panel').hidden) settings();
   wake();
@@ -383,7 +383,9 @@ canvas.addEventListener('pointerup', e => {
   downX = null; letGo(); fill();  // a browser only goes full screen at a touch or a key
 });
 canvas.addEventListener('pointercancel', () => { downX = null; letGo(); });
-if (new URLSearchParams(location.search).has('kiosk')) { begin('No sound', false); setKiosk(true); }
+let again = new URLSearchParams(location.search).has('kiosk');
+try { again ||= !!localStorage.getItem('tubeglow-kiosk'); } catch (e) {}
+if (again) { begin('No sound', false); setKiosk(true); }
 
 (async () => {
   try {
