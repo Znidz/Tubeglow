@@ -859,6 +859,7 @@ public class MainActivity extends Activity {
                         : previous == Menu.MOOD ? R.id.row_music_category
                         : previous == Menu.EFFECTS ? R.id.row_effects : R.id.row_track_display).requestFocus();
             } else {
+                mainMenu.scrollTo(0, 0);  // from the top, also if it was scrolled by hand before
                 slide(mainMenu, true);
                 (installRow.getVisibility() == View.VISIBLE ? installRow
                         : findViewById(R.id.random_preset_button)).requestFocus();
