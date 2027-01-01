@@ -7,7 +7,7 @@ bad() { echo "BAD: $1"; BAD=1; }
 views() { adb shell dumpsys activity top | tr -d '\r'; }
 shown() { views | grep -qE "\{[0-9a-f]+ V.*app:id/$1\}"; }                # the view is there and not GONE
 T=300 adb install ~/apk/app-release.apk || exit 1
-adb shell pm grant $P android.permission.RECORD_AUDIO; adb shell settings put secure immersive_mode_confirmations confirmed; sleep 10; adb logcat -c
+adb shell pm grant $P android.permission.RECORD_AUDIO; adb shell settings put secure immersive_mode_confirmations confirmed; adb shell settings put global hide_error_dialogs 1; sleep 10; adb logcat -c
 for t in 1 2 3; do adb shell am start -W -n $P/$A | grep -E "Status|TotalTime" && break; adb shell am force-stop $P; sleep 5; done
 sleep 25; snap 1-start; adb shell input keyevent BACK; sleep 2               # closes the question about track titles
 read W H < <(adb exec-out screencap -p | python3 -c 'import sys,struct; print(*struct.unpack(">II", sys.stdin.buffer.read(24)[16:24]))'); echo "picture $W x $H"
