@@ -48,6 +48,7 @@ android {
         applicationId touchscreen ? "com.znidz.tubeglow.phone" : "com.znidz.tubeglow"
         buildConfigField "boolean", "TOUCHSCREEN", touchscreen.toString()
         buildConfigField "boolean", "FDROID", fdroid.toString()
+        buildConfigField "boolean", "PLAY", play.toString()
         buildConfigField "String", "APK_PREFIX", touchscreen ? '"Tubeglow-Phone-"' : '"Tubeglow-"'
         manifestPlaceholders = [leanbackRequired: !touchscreen, touchscreenRequired: touchscreen,
                                 appTheme: touchscreen ? "@style/Theme.Touchscreen" : "@style/Theme.Leanback"]

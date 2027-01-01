@@ -1235,6 +1235,7 @@ public class MainActivity extends Activity {
         if (change != lastPresetChange) {
             lastPresetChange = change;
             currentPreset = displayName(ProjectMJNI.getCurrentPresetName());
+            if (BuildConfig.PLAY) currentPreset = CleanNames.clean(currentPreset);
             if (!currentPreset.isEmpty()) {
                 setText(presetName, currentPreset);
                 presetName.setSelected(true);  // start marquee for long names

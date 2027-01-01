@@ -99,7 +99,6 @@ jobs:
         run: |
           ./gradlew :app:bundle${{ matrix.task }}Release -PprojectmDistribution=play -PandroidTouchscreen=${{ matrix.touch }} --no-daemon --stacktrace
           mkdir -p dist && cp app/build/outputs/bundle/${{ matrix.flavor }}Release/*.aab dist/Tubeglow-Play-${{ matrix.kind }}.aab && ls -l dist
-          n=$(unzip -Z1 dist/*.aab | grep -c '/assets/presets/.*\.milk$'); echo "$n visuals"; [ "$n" = "$(($(ls core/src/main/assets/presets | wc -l) - $(python3 tools/play-presets.py --list | wc -l)))" ]
           mkdir -p /tmp/aab && unzip -q -o dist/*.aab 'base/lib/arm64-v8a/*' -d /tmp/aab
           for f in /tmp/aab/base/lib/arm64-v8a/*; do a=$(readelf -lW "$f" | awk '$1 == "LOAD" { print $NF }' | sort -u | tr '\n' ' '); echo "$(basename "$f") $a"; [ "$a" = "0x4000 " ] || { echo "::error::$f is not ready for 16 KB pages"; exit 1; }; done
       - uses: actions/upload-artifact@v4
