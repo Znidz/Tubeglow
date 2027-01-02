@@ -75,6 +75,7 @@ public class MainActivity extends Activity {
     private static final String PREF_TRACK_ACCESS_EXPLAINED = "track_access_explained";
     private static final String PREF_TRACK_INFO = "track_info";
     private static final String PREF_TRACK_SECONDS = "track_seconds";  // 0 = always
+    private static final String WEBSITE = "megalithicenterprises.uk";
     private static final String PREF_CLOCK = "clock";
     private static final String PREF_TRACK_PILL = "track_pill";
     private boolean trackAccessPromptShown;
@@ -572,6 +573,9 @@ public class MainActivity extends Activity {
             updateRow.setActionValue(Update.says());
         });
         if (BuildConfig.FDROID) updateRow.setVisibility(View.GONE);
+
+        OptionRow website = findViewById(R.id.row_website);
+        website.setupAction("Website", WEBSITE, this::openWebsite);
 
         // Track display panel
         trackInfoRow = findViewById(R.id.row_track_info);
@@ -1089,6 +1093,38 @@ public class MainActivity extends Activity {
             mood.setCollection(index == 1 ? "custom" : "bundled");
             renderMood();
         });
+    }
+
+    /** In the browser where there are fingers to use it with. A TV seldom has one: there, a code for a phone to scan. */
+    private void openWebsite() {
+        if (Touch.on(this)) {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://" + WEBSITE)));
+                return;
+            } catch (android.content.ActivityNotFoundException e) {
+                Log.w(TAG, "No browser for the website");
+            }
+        }
+        try {
+            int side = Math.min(dp(240), getResources().getDisplayMetrics().heightPixels - dp(160));
+            BitmapDrawable code = new BitmapDrawable(getResources(), Bitmap.createBitmap(
+                    UploadQrCode.pixels("https://" + WEBSITE, side), side, side, Bitmap.Config.ARGB_8888));
+            code.setFilterBitmap(false);
+            ImageView qr = new ImageView(this);
+            qr.setImageDrawable(code);
+            qr.setContentDescription("Scan to open " + WEBSITE);
+            LinearLayout content = new LinearLayout(this);
+            content.setGravity(Gravity.CENTER);
+            content.setPadding(dp(24), dp(16), dp(24), dp(8));
+            content.addView(qr, new LinearLayout.LayoutParams(side, side));
+            new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                    .setTitle(WEBSITE)
+                    .setView(content)
+                    .setNegativeButton("Close", null)
+                    .show();
+        } catch (IOException e) {
+            Toast.makeText(this, WEBSITE, Toast.LENGTH_LONG).show();
+        }
     }
 
     private void showCustomPackUpload() {

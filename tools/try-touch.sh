@@ -27,6 +27,11 @@ adb logcat -d > shots/log.txt; echo "--- said after the swipe"; tail -n +$(($(wc
 shown overlay_menu && bad "a swipe opened the menu"
 XY=$(views | python3 tools/find-view.py row_music_category); echo "row at $XY"
 [ -n "$XY" ] && { opens mood_menu tap_row || bad "a tap on a row does nothing"; snap 6-mood; } || bad "no row to tap"
+# The website: the row is below the fold, so the menu is scrolled to its end first
+focus() { adb shell dumpsys window | grep -m1 mCurrentFocus; }
+for t in 1 2 3; do sleep 12; tap_picture; adb shell input swipe $((W*3/4)) $((H*4/5)) $((W*3/4)) $((H/5)) 150; sleep 1; adb shell input swipe $((W*3/4)) $((H*4/5)) $((W*3/4)) $((H/5)) 150; sleep 1; snap 7-end
+  XY=$(views | python3 tools/find-view.py row_website end); [ -n "$XY" ] && adb shell input tap $XY; sleep 5; focus | grep -q $P || break; done
+focus; focus | grep -q $P && bad "the website does not open"; snap 8-website
 grep -E "FATAL|AndroidRuntime: |UnsatisfiedLink|backtrace|#0[0-9] pc" shots/log.txt | cut -c1-220 | tail -40
 pip3 install -q --break-system-packages pillow; python3 - <<'E'
 import base64, glob, io

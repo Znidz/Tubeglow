@@ -1,5 +1,7 @@
 Music visuals for Android TV and Google TV, drawn as if on an old television.
 
+**New in 0.2.2:** a link to megalithicenterprises.uk in the menu. On a TV it shows a code to scan with your phone.
+
 **New in 0.2.1:** touch on phones and tablets. Tap the picture for the menu, tap beside the menu to close it, and swipe to change the visual.
 
 **New in 0.2.0:**

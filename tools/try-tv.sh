@@ -28,6 +28,7 @@ said() { for t in $(seq ${2:-30}); do adb logcat -d -s Tubeglow | grep -q "updat
 adb logcat -G 16M; python3 -I tools/test-releases.py ~/apk/next.apk & SV=$!; adb reverse tcp:8099 tcp:8099; adb shell appops set $P REQUEST_INSTALL_PACKAGES allow
 cp ~/apk/foreign.apk ~/apk/next.apk; key DPAD_CENTER DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_CENTER
 said "Get 9.9.9"; snap u1; key DPAD_CENTER; said "Uninstall first" 60; sleep 1; snap u2
+key DPAD_DOWN DPAD_CENTER; sleep 2; snap u2-website; key BACK; sleep 1; key DPAD_UP
 cp ~/apk/good.apk ~/apk/next.apk; key DPAD_CENTER; said "Installing" 60; U=""
 for t in 1 2 3 4 5 6 7 8 9 10; do sleep 3; adb shell uiautomator dump /sdcard/u.xml > /dev/null 2>&1; XY=$(adb shell cat /sdcard/u.xml | python3 -c 'import re,sys
 for n in re.findall(r"<node [^>]*>",sys.stdin.read()):
